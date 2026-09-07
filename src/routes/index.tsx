@@ -638,6 +638,3 @@ function MemoryDialog({
     </Dialog>
   );
 }
-
-// Keep type usage
-export const _types = { useMemo };
