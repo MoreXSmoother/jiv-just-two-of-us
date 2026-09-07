@@ -43,7 +43,7 @@ function OnboardingPage() {
     try {
       await saveName(session.user.id);
       const { error } = await supabase.rpc("create_pair", {
-        _together_since: since || null,
+        _together_since: since || undefined,
       });
       if (error) throw error;
       await queryClient.invalidateQueries();
