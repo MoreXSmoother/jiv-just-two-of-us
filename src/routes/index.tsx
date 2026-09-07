@@ -1,24 +1,632 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
+import { toast } from "sonner";
+import { Copy, ImagePlus, LogOut, Pencil, Plus, Trash2, X } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/use-session";
+import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import partnerFallback from "@/assets/partner-portrait.jpg";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Jiv — Just Two of Us" },
+      {
+        name: "description",
+        content:
+          "Your private space for two: love notes, shared memories, mood check-ins, and a countdown to the next date.",
+      },
+      { property: "og:title", content: "Jiv — Just Two of Us" },
+      {
+        property: "og:description",
+        content: "Your private space for two: love notes, shared memories, mood check-ins, and a countdown to the next date.",
+      },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
 function Index() {
+  const navigate = useNavigate();
+  const session = useSession();
+  const userId = session?.user.id;
+
+  useEffect(() => {
+    if (session === null) navigate({ to: "/auth" });
+  }, [session, navigate]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["home", userId],
+    queryFn: () => fetchHome(userId!),
+    enabled: !!userId,
+  });
+
+  useEffect(() => {
+    if (data && !data.pair) navigate({ to: "/onboarding" });
+  }, [data, navigate]);
+
+  if (session === undefined || isLoading || !data || !data.pair) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-paper">
+        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+      </div>
+    );
+  }
+
+  return <Journal data={data} userId={userId!} />;
+}
+
+/* ---------- small helpers ---------- */
+
+const mono = "font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft";
+
+function daysTogether(since: string | null): number | null {
+  if (!since) return null;
+  const d = differenceInCalendarDays(new Date(), new Date(since + "T00:00:00"));
+  return d >= 0 ? d : null;
+}
+
+function daysUntil(iso: string | null): number | null {
+  if (!iso) return null;
+  return differenceInCalendarDays(new Date(iso), new Date());
+}
+
+/* ---------- main journal ---------- */
+
+function Journal({ data, userId }: { data: HomeData; userId: string }) {
+  const queryClient = useQueryClient();
+  const { profile, pair, partner, notes, moods, memories } = data;
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["home", userId] });
+
+  const myMood = moods.find((m) => m.user_id === userId) ?? null;
+  const partnerMood = partner ? (moods.find((m) => m.user_id === partner.id) ?? null) : null;
+  const latestNote = notes.find((n) => n.author_id !== userId) ?? notes[0] ?? null;
+  const together = daysTogether(pair.together_since);
+  const inDays = daysUntil(pair.next_date_at);
+
+  const [noteDraft, setNoteDraft] = useState("");
+  const [dateOpen, setDateOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+
+  const sendNote = useMutation({
+    mutationFn: async (body: string) => {
+      const { error } = await supabase
+        .from("notes")
+        .insert({ pair_id: pair.id, author_id: userId, body });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setNoteDraft("");
+      invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const setMood = useMutation({
+    mutationFn: async (mood: string) => {
+      const { error } = await supabase
+        .from("moods")
+        .upsert(
+          { pair_id: pair.id, user_id: userId, day: todayUtc(), mood },
+          { onConflict: "user_id,day" },
+        );
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+    onError: (e) => toast.error(e.message),
+  });
+
+  const deleteNote = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("notes").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+
+  const deleteMemory = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("memories").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+  });
+
+  async function signOut() {
+    await supabase.auth.signOut();
+  }
+
+  const partnerName = partner?.display_name ?? "your person";
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
+    <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
+      <div className="mx-auto max-w-md">
+        {/* Header */}
+        <header className="flex items-end justify-between px-5 pb-5 pt-6">
+          <div className="rise">
+            <p className="font-display text-2xl italic leading-none">Jiv</p>
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
+              just two of us
+            </p>
+          </div>
+          <div className="rise text-right [animation-delay:80ms]">
+            <p className="font-display text-lg italic leading-tight">
+              {profile.display_name} &amp; {partner?.display_name ?? "…"}
+            </p>
+            {together !== null && (
+              <>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">together</p>
+                <p className="mt-0.5 font-display text-3xl font-semibold leading-none">
+                  {together}{" "}
+                  <span className="text-base font-medium italic text-ink-soft">days</span>
+                </p>
+              </>
+            )}
+          </div>
+        </header>
+
+        {/* Waiting for partner */}
+        {!partner && (
+          <section className="rise px-4 [animation-delay:120ms]">
+            <div className="card-tint rounded-[28px] bg-butter/50 p-5">
+              <p className={mono}>waiting for your person</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                Share this private code — it works exactly once, for one heart.
+              </p>
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(pair.invite_code);
+                  toast.success("Invite code copied");
+                }}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-cream/70 py-3 ring-1 ring-line transition-colors hover:bg-cream"
+              >
+                <span className="font-mono text-sm uppercase tracking-[0.35em]">{pair.invite_code}</span>
+                <Copy className="size-4 text-ink-soft" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Next date countdown */}
+        <section className="rise mt-4 px-4 [animation-delay:140ms]">
+          <div className="card-tint relative overflow-hidden rounded-[28px] bg-rose/35 p-5">
+            <div className="absolute -right-6 -top-8 size-28 rounded-full bg-butter/50 blur-2xl" />
+            <div className="relative flex items-center justify-between">
+              <p className={mono}>{pair.next_date_at ? "next date · in" : "plan your next date"}</p>
+              <button
+                onClick={() => setDateOpen(true)}
+                aria-label="Edit next date"
+                className="rounded-full bg-cream/60 p-2 ring-1 ring-cream/50 transition-colors hover:bg-cream"
+              >
+                <Pencil className="size-3.5 text-ink-soft" />
+              </button>
+            </div>
+            {pair.next_date_at ? (
+              <>
+                <div className="relative mt-2 flex items-end gap-4">
+                  <p className="font-display text-5xl font-semibold leading-none">
+                    {inDays !== null && inDays >= 0 ? inDays : 0}
+                  </p>
+                  <p className="pb-1 font-display text-2xl italic leading-none text-ink-soft">
+                    {inDays === 1 ? "day" : "days"}
+                  </p>
+                </div>
+                <p className="relative mt-3 font-display text-lg italic">
+                  {format(new Date(pair.next_date_at), "EEEE, MMMM d")}
+                  {pair.next_date_title ? ` · ${pair.next_date_title}` : ""}
+                </p>
+                {pair.next_date_note && (
+                  <div className="relative mt-3 flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-terra" />
+                    <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">
+                      {format(new Date(pair.next_date_at), "h:mm a")} · {pair.next_date_note}
+                    </span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="relative mt-3 font-display text-lg italic text-ink-soft">
+                Tap the pencil to mark the next evening that belongs to you two.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Mood check-in */}
+        <section className="rise mt-4 px-4 [animation-delay:200ms]">
+          <div className="card-tint rounded-[28px] bg-sage/30 p-5">
+            <div className="flex items-center justify-between">
+              <p className={mono}>today's mood</p>
+              <p className="font-mono text-[10px] text-ink-soft">{format(new Date(), "h:mm a")}</p>
+            </div>
+
+            <div className="mt-4">
+              <p className="font-display text-base italic">{profile.display_name} — you</p>
+              <div className="mt-2 flex gap-2">
+                {MOOD_OPTIONS.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => setMood.mutate(m)}
+                    className={`grow rounded-2xl py-2.5 text-xs ring-1 transition-colors ${
+                      myMood?.mood === m
+                        ? "bg-butter/80 font-semibold ring-cream/60"
+                        : "bg-cream/55 font-medium ring-cream/50 hover:bg-cream/70"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {partner ? (
+              <div className="mt-4 flex items-center gap-3 rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/50">
+                <img
+                  src={partner.avatar_url ?? partnerFallback}
+                  alt={partner.display_name}
+                  width={512}
+                  height={512}
+                  loading="lazy"
+                  className="size-11 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5"
+                />
+                <div>
+                  <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
+                    {partner.display_name} · today
+                  </p>
+                  <p className="mt-0.5 font-display text-base italic">
+                    {partnerMood
+                      ? `${partnerMood.mood}${partnerMood.note ? ` — ${partnerMood.note}` : ""}`
+                      : "hasn't checked in yet"}
+                  </p>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {/* Latest note */}
+        {latestNote && (
+          <section className="rise mt-4 px-4 [animation-delay:260ms]">
+            <div className="card-tint rounded-[24px] bg-butter/45 p-5">
+              <div className="flex items-center justify-between">
+                <p className={mono}>
+                  latest note · from {latestNote.author_id === userId ? "you" : partnerName}
+                </p>
+                {latestNote.author_id === userId && (
+                  <button
+                    onClick={() => deleteNote.mutate(latestNote.id)}
+                    aria-label="Delete note"
+                    className="rounded-full p-1 text-ink-soft transition-colors hover:text-terra"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                )}
+              </div>
+              <p className="mt-2 font-display text-[22px] italic leading-snug">{latestNote.body}</p>
+              <p className="mt-3 font-mono text-[10px] text-ink-soft">
+                {format(new Date(latestNote.created_at), "MMM d · h:mm a")}
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* Memories */}
+        <section className="rise mt-6 px-4 [animation-delay:320ms]">
+          <div className="flex items-center justify-between">
+            <p className="font-display text-xl italic">Memories</p>
+            <button
+              onClick={() => setMemoryOpen(true)}
+              className="flex items-center gap-1.5 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft ring-1 ring-line transition-colors hover:bg-cream"
+            >
+              <Plus className="size-3" /> tuck one in
+            </button>
+          </div>
+          <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+            tucked between pages
+          </p>
+
+          <div className="mt-4 space-y-4">
+            {memories.length === 0 && (
+              <p className="rounded-2xl bg-cream/45 p-5 text-center font-display text-base italic text-ink-soft ring-1 ring-cream/50">
+                No pages yet — add the first photograph you never want to lose.
+              </p>
+            )}
+            {memories.map((m) => (
+              <div key={m.id} className="flex items-start gap-3">
+                <div className="w-16 shrink-0 pt-2">
+                  <p className="font-mono text-[10px] text-ink-soft">{format(new Date(m.happened_on + "T00:00:00"), "MMM")}</p>
+                  <p className="font-display text-lg font-semibold leading-none">
+                    {format(new Date(m.happened_on + "T00:00:00"), "d")}
+                  </p>
+                </div>
+                <div className="card-tint flex-1 rounded-2xl bg-cream/45 p-2.5">
+                  {m.photo_url && (
+                    <img
+                      src={m.photo_url}
+                      alt={m.title}
+                      width={1024}
+                      height={1024}
+                      loading="lazy"
+                      className="aspect-square w-full rounded-xl object-cover outline-1 -outline-offset-1 outline-ink/5"
+                    />
+                  )}
+                  <div className="mt-2.5 flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-base italic">{m.title}</p>
+                      {m.caption && (
+                        <p className="mt-0.5 font-mono text-[10px] text-ink-soft">{m.caption}</p>
+                      )}
+                    </div>
+                    {m.author_id === userId && (
+                      <button
+                        onClick={() => deleteMemory.mutate(m.id)}
+                        aria-label="Delete memory"
+                        className="rounded-full p-1 text-ink-soft transition-colors hover:text-terra"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Compose note */}
+        <section className="rise mt-6 px-4 [animation-delay:380ms]">
+          <div className="card-tint rounded-[26px] bg-cream/50 p-4">
+            <p className={mono}>leave a note for {partnerName}</p>
+            <form
+              className="mt-2.5 flex items-center gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (noteDraft.trim()) sendNote.mutate(noteDraft.trim());
+              }}
+            >
+              <input
+                value={noteDraft}
+                onChange={(e) => setNoteDraft(e.target.value)}
+                placeholder="a few words, no rush…"
+                className="flex-1 rounded-2xl bg-paper/70 px-4 py-3 font-display text-base italic text-ink ring-1 ring-line placeholder:text-ink-soft/70 focus:outline-none focus:ring-terra"
+              />
+              <button
+                type="submit"
+                disabled={sendNote.isPending || !noteDraft.trim()}
+                className="rounded-2xl bg-terra px-5 py-3 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+              >
+                Send
+              </button>
+            </form>
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="flex items-center justify-center gap-4 px-5 py-7">
+          <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
+            two · private · always
+          </p>
+          <button
+            onClick={signOut}
+            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft transition-colors hover:text-terra"
+          >
+            <LogOut className="size-3" /> step out
+          </button>
+        </footer>
+      </div>
+
+      <NextDateDialog
+        open={dateOpen}
+        onOpenChange={setDateOpen}
+        pair={pair}
+        onSaved={invalidate}
+      />
+      <MemoryDialog
+        open={memoryOpen}
+        onOpenChange={setMemoryOpen}
+        pairId={pair.id}
+        userId={userId}
+        onSaved={invalidate}
       />
     </div>
   );
 }
+
+/* ---------- next date dialog ---------- */
+
+function NextDateDialog({
+  open,
+  onOpenChange,
+  pair,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  pair: NonNullable<HomeData["pair"]>;
+  onSaved: () => void;
+}) {
+  const [when, setWhen] = useState("");
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setWhen(pair.next_date_at ? format(new Date(pair.next_date_at), "yyyy-MM-dd'T'HH:mm") : "");
+      setTitle(pair.next_date_title ?? "");
+      setNote(pair.next_date_note ?? "");
+    }
+  }, [open, pair]);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await supabase
+      .from("pairs")
+      .update({
+        next_date_at: when ? new Date(when).toISOString() : null,
+        next_date_title: title || null,
+        next_date_note: note || null,
+      })
+      .eq("id", pair.id);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    onSaved();
+    onOpenChange(false);
+  }
+
+  const inputCls =
+    "w-full rounded-2xl bg-paper/70 px-4 py-2.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-terra";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-[24px] bg-paper">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl italic">The next date</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <input className={inputCls} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <input className={inputCls} placeholder="supper at our table" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input className={inputCls} placeholder="a small note — who's driving?" value={note} onChange={(e) => setNote(e.target.value)} />
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+          >
+            {busy ? "Saving…" : "Mark it"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ---------- memory dialog ---------- */
+
+function MemoryDialog({
+  open,
+  onOpenChange,
+  pairId,
+  userId,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  pairId: string;
+  userId: string;
+  onSaved: () => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [caption, setCaption] = useState("");
+  const [when, setWhen] = useState(todayUtc());
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) {
+      setFile(null);
+      setPreview(null);
+      setTitle("");
+      setCaption("");
+      setWhen(todayUtc());
+    }
+  }, [open]);
+
+  function pick(f: File | undefined) {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return toast.error("Choose a photo");
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!title.trim()) return toast.error("Give it a title");
+    setBusy(true);
+    try {
+      let photo_path: string | null = null;
+      if (file) {
+        const ext = file.name.split(".").pop() ?? "jpg";
+        photo_path = `${pairId}/${crypto.randomUUID()}.${ext}`;
+        const { error: upErr } = await supabase.storage.from("memories").upload(photo_path, file);
+        if (upErr) throw upErr;
+      }
+      const { error } = await supabase.from("memories").insert({
+        pair_id: pairId,
+        author_id: userId,
+        title: title.trim(),
+        caption: caption.trim() || null,
+        photo_path,
+        happened_on: when,
+      });
+      if (error) throw error;
+      onSaved();
+      onOpenChange(false);
+      toast.success("Tucked between the pages");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const inputCls =
+    "w-full rounded-2xl bg-paper/70 px-4 py-2.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-terra";
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-[24px] bg-paper">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl italic">A memory to keep</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <button
+            type="button"
+            onClick={() => fileRef.current?.click()}
+            className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-paper-2 ring-1 ring-line transition-colors hover:bg-paper-2/70"
+          >
+            {preview ? (
+              <>
+                <img src={preview} alt="Chosen memory" className="absolute inset-0 h-full w-full object-cover" />
+                <span className="absolute right-2 top-2 rounded-full bg-paper/80 p-1.5">
+                  <X className="size-3.5 text-ink" />
+                </span>
+              </>
+            ) : (
+              <span className="flex flex-col items-center gap-2 text-ink-soft">
+                <ImagePlus className="size-6" />
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em]">add a photo</span>
+              </span>
+            )}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => pick(e.target.files?.[0])}
+          />
+          <input className={inputCls} placeholder="first coffee run, 6:12 am" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input className={inputCls} placeholder="a small caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <input className={inputCls} type="date" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+          >
+            {busy ? "Tucking in…" : "Tuck it away"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Keep type usage
+export const _types = { useMemo };
