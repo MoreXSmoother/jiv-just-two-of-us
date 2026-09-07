@@ -201,6 +201,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_pair: { Args: { _together_since?: string }; Returns: string }
       current_pair_id: { Args: never; Returns: string }
       join_pair_by_code: { Args: { _code: string }; Returns: string }
     }

@@ -42,17 +42,10 @@ function OnboardingPage() {
     setBusy(true);
     try {
       await saveName(session.user.id);
-      const { data: pair, error } = await supabase
-        .from("pairs")
-        .insert({ together_since: since || null })
-        .select("id")
-        .single();
+      const { error } = await supabase.rpc("create_pair", {
+        _together_since: since || null,
+      });
       if (error) throw error;
-      const { error: linkErr } = await supabase
-        .from("profiles")
-        .update({ pair_id: pair.id })
-        .eq("id", session.user.id);
-      if (linkErr) throw linkErr;
       await queryClient.invalidateQueries();
       navigate({ to: "/" });
     } catch (err) {
