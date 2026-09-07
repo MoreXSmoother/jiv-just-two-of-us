@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
@@ -78,7 +78,9 @@ function daysUntil(iso: string | null): number | null {
 
 function Journal({ data, userId }: { data: HomeData; userId: string }) {
   const queryClient = useQueryClient();
-  const { profile, pair, partner, notes, moods, memories } = data;
+  const { partner, notes, moods, memories } = data;
+  const profile = data.profile!;
+  const pair = data.pair!;
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["home", userId] });
 
@@ -474,7 +476,10 @@ function NextDateDialog({
       })
       .eq("id", pair.id);
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     onSaved();
     onOpenChange(false);
   }
@@ -540,14 +545,20 @@ function MemoryDialog({
 
   function pick(f: File | undefined) {
     if (!f) return;
-    if (!f.type.startsWith("image/")) return toast.error("Choose a photo");
+    if (!f.type.startsWith("image/")) {
+      toast.error("Choose a photo");
+      return;
+    }
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!title.trim()) return toast.error("Give it a title");
+    if (!title.trim()) {
+      toast.error("Give it a title");
+      return;
+    }
     setBusy(true);
     try {
       let photo_path: string | null = null;
