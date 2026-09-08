@@ -330,6 +330,7 @@ function QuestionCard({
   them,
   pending,
   onPick,
+  onNext,
 }: {
   question: string;
   options: string[];
@@ -338,6 +339,7 @@ function QuestionCard({
   them: string;
   pending: boolean;
   onPick: (choice: string) => void;
+  onNext: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
   const both = !!mine && !!theirs;
@@ -386,9 +388,17 @@ function QuestionCard({
           both answered — reveal
         </button>
       ) : (
-        <p className="mt-4 font-display text-lg italic">
-          {mine === theirs ? "You both said the same thing." : `You said “${mine}”, ${them} said “${theirs}”.`}
-        </p>
+        <div className="mt-4">
+          <p className="font-display text-lg italic">
+            {mine === theirs ? "You both said the same thing." : `You said “${mine}”, ${them} said “${theirs}”.`}
+          </p>
+          <button
+            onClick={onNext}
+            className="mt-4 rounded-2xl bg-cream/70 px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/60 transition-colors hover:bg-cream"
+          >
+            next one
+          </button>
+        </div>
       )}
     </div>
   );
