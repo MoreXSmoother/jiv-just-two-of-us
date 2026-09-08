@@ -546,6 +546,7 @@ export type Database = {
     Functions: {
       create_pair: { Args: { _together_since?: string }; Returns: string }
       current_pair_id: { Args: never; Returns: string }
+      ensure_date_reminders: { Args: never; Returns: undefined }
       join_pair_by_code: { Args: { _code: string }; Returns: string }
       notify_partner: {
         Args: {
