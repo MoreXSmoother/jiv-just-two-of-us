@@ -197,10 +197,7 @@ function Timeline({
 
       {/* Full-screen viewer */}
       <Dialog open={!!viewing} onOpenChange={(v) => !v && setViewing(null)}>
-        <DialogContent
-          showCloseButton={false}
-          className="h-[100dvh] max-w-none rounded-none border-0 bg-paper p-0 sm:max-w-none"
-        >
+        <DialogContent className="h-[100dvh] max-w-none rounded-none border-0 bg-paper p-0 sm:max-w-none">
           {viewing && (
             <div className="paper-grain flex h-full flex-col">
               <DialogHeader className="flex-row items-center justify-between space-y-0 px-5 pt-5">
