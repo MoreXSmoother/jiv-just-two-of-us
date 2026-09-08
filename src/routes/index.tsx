@@ -364,7 +364,15 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                   </p>
                 </div>
                 <div className="card-tint flex-1 rounded-2xl bg-cream/45 p-2.5">
-                  {m.photo_url && (
+                  {m.photo_url && m.media_type === "video" ? (
+                    <video
+                      src={m.photo_url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="aspect-square w-full rounded-xl object-cover outline-1 -outline-offset-1 outline-ink/5"
+                    />
+                  ) : m.photo_url ? (
                     <img
                       src={m.photo_url}
                       alt={m.title}
@@ -373,7 +381,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                       loading="lazy"
                       className="aspect-square w-full rounded-xl object-cover outline-1 -outline-offset-1 outline-ink/5"
                     />
-                  )}
+                  ) : null}
                   <div className="mt-2.5 flex items-start justify-between gap-2">
                     <div>
                       <p className="font-display text-base italic">{m.title}</p>
