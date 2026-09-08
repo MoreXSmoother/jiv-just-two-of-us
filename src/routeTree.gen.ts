@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as CycleRouteImport } from './routes/cycle'
 import { Route as DailyRouteImport } from './routes/daily'
 import { Route as FunRouteImport } from './routes/fun'
 import { Route as InsightsRouteImport } from './routes/insights'
@@ -35,6 +36,11 @@ const AuthRoute = AuthRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CycleRoute = CycleRouteImport.update({
+  id: '/cycle',
+  path: '/cycle',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DailyRoute = DailyRouteImport.update({
@@ -87,6 +93,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
@@ -116,6 +124,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
@@ -132,6 +141,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/cycle'
     | '/daily'
     | '/fun'
     | '/insights'
@@ -146,6 +156,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/cycle'
     | '/daily'
     | '/fun'
     | '/insights'
@@ -160,6 +171,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/cycle'
     | '/daily'
     | '/fun'
     | '/insights'
@@ -175,6 +187,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
+  CycleRoute: typeof CycleRoute
   DailyRoute: typeof DailyRoute
   FunRoute: typeof FunRoute
   InsightsRoute: typeof InsightsRoute
@@ -207,6 +220,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cycle': {
+      id: '/cycle'
+      path: '/cycle'
+      fullPath: '/cycle'
+      preLoaderRoute: typeof CycleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/daily': {
@@ -279,6 +299,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
+  CycleRoute: CycleRoute,
   DailyRoute: DailyRoute,
   FunRoute: FunRoute,
   InsightsRoute: InsightsRoute,

@@ -1,0 +1,498 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { addDays, differenceInCalendarDays, format, parseISO } from "date-fns";
+import { toast } from "sonner";
+import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/use-session";
+import { todayUtc } from "@/lib/jiv";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/cycle")({
+  head: () => ({
+    meta: [
+      { title: "Cycle — Jiv" },
+      {
+        name: "description",
+        content:
+          "A quiet, private place to note your cycle, symptoms and an estimated next period — shared only if you choose.",
+      },
+      { property: "og:title", content: "Cycle — Jiv" },
+      {
+        property: "og:description",
+        content: "A quiet, private place to note your cycle and an estimated next period.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: CyclePage,
+});
+
+const mono = "font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft";
+const inputCls =
+  "w-full rounded-2xl bg-paper/70 px-4 py-2.5 text-sm text-ink ring-1 ring-line focus:outline-none focus:ring-terra";
+
+const SYMPTOMS = ["cramps", "headache", "bloating", "fatigue", "mood changes"] as const;
+
+type Entry = {
+  id: string;
+  user_id: string;
+  start_date: string;
+  end_date: string | null;
+  symptoms: string[];
+  note: string | null;
+};
+
+type Settings = {
+  user_id: string;
+  cycle_length: number;
+  period_length: number;
+  share_with_partner: boolean;
+  reminder_enabled: boolean;
+};
+
+type PartnerSummary = {
+  partner_id: string;
+  cycle_length: number;
+  period_length: number;
+  last_start: string | null;
+  estimated_next: string | null;
+};
+
+function CyclePage() {
+  const navigate = useNavigate();
+  const session = useSession();
+  const userId = session?.user.id;
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (session === null) navigate({ to: "/auth" });
+  }, [session, navigate]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["cycle", userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const [entriesRes, settingsRes, partnerRes] = await Promise.all([
+        supabase
+          .from("cycle_entries")
+          .select("*")
+          .order("start_date", { ascending: false }),
+        supabase.from("cycle_settings").select("*").eq("user_id", userId!).maybeSingle(),
+        supabase.rpc("partner_cycle_summary"),
+      ]);
+      if (entriesRes.error) throw entriesRes.error;
+      if (settingsRes.error) throw settingsRes.error;
+      const settings =
+        (settingsRes.data as Settings | null) ?? {
+          user_id: userId!,
+          cycle_length: 28,
+          period_length: 5,
+          share_with_partner: false,
+          reminder_enabled: false,
+        };
+      return {
+        entries: (entriesRes.data ?? []) as Entry[],
+        settings,
+        partner: ((partnerRes.data ?? [])[0] ?? null) as PartnerSummary | null,
+      };
+    },
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["cycle", userId] });
+
+  const saveSettings = useMutation({
+    mutationFn: async (patch: Partial<Settings>) => {
+      const { error } = await supabase
+        .from("cycle_settings")
+        .upsert({ ...data!.settings, ...patch, user_id: userId! }, { onConflict: "user_id" });
+      if (error) throw error;
+      if (patch.reminder_enabled) await supabase.rpc("ensure_cycle_reminder");
+    },
+    onSuccess: invalidate,
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const removeEntry = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("cycle_entries").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Removed");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const [editing, setEditing] = useState<Entry | null>(null);
+  const [open, setOpen] = useState(false);
+
+  // Gentle reminder check on open.
+  useEffect(() => {
+    if (data?.settings.reminder_enabled) supabase.rpc("ensure_cycle_reminder");
+  }, [data?.settings.reminder_enabled]);
+
+  if (session === undefined || isLoading || !data) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-paper">
+        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+      </div>
+    );
+  }
+
+  const { entries, settings, partner } = data;
+  const last = entries[0] ?? null;
+  const estimatedNext = last ? addDays(parseISO(last.start_date), settings.cycle_length) : null;
+  const dayOfCycle = last
+    ? differenceInCalendarDays(new Date(), parseISO(last.start_date)) + 1
+    : null;
+  const daysAway = estimatedNext ? differenceInCalendarDays(estimatedNext, new Date()) : null;
+
+  return (
+    <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
+      <div className="mx-auto max-w-md pb-12">
+        <header className="flex items-end justify-between px-5 pb-5 pt-6">
+          <div className="rise">
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft transition-colors hover:text-terra"
+            >
+              <ArrowLeft className="size-3" /> home
+            </Link>
+            <p className="mt-2 font-display text-2xl italic leading-none">Cycle</p>
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
+              private to you
+            </p>
+          </div>
+          <button
+            onClick={() => {
+              setEditing(null);
+              setOpen(true);
+            }}
+            className="flex items-center gap-1.5 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft ring-1 ring-line transition-colors hover:bg-cream"
+          >
+            <Plus className="size-3" /> record
+          </button>
+        </header>
+
+        {/* Current status */}
+        <section className="rise px-4">
+          <div className="card-tint rounded-[28px] bg-rose/35 p-5">
+            <p className={mono}>where you are</p>
+            {last ? (
+              <>
+                <p className="mt-2 font-display text-4xl font-semibold leading-none">
+                  day {dayOfCycle}
+                </p>
+                <p className="mt-2 font-display text-lg italic text-ink-soft">
+                  last period began {format(parseISO(last.start_date), "MMMM d")}
+                  {last.end_date ? ` · ended ${format(parseISO(last.end_date), "MMMM d")}` : ""}
+                </p>
+              </>
+            ) : (
+              <p className="mt-3 font-display text-lg italic text-ink-soft">
+                Nothing noted yet — record a start date and this page will fill in gently.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* Estimate */}
+        <section className="rise mt-4 px-4 [animation-delay:120ms]">
+          <div className="card-tint rounded-[28px] bg-butter/45 p-5">
+            <p className={mono}>estimated next period</p>
+            {estimatedNext ? (
+              <>
+                <p className="mt-2 font-display text-2xl italic leading-snug">
+                  around {format(estimatedNext, "EEEE, MMMM d")}
+                </p>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                  {daysAway !== null && daysAway >= 0 ? `in about ${daysAway} days` : "expected already"}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 font-display text-lg italic text-ink-soft">
+                Record one period and an estimate will appear here.
+              </p>
+            )}
+            <p className="mt-3 font-mono text-[10px] leading-relaxed tracking-[0.08em] text-ink-soft">
+              This is only an estimate based on what you've noted. It isn't medical advice and dates
+              can shift.
+            </p>
+          </div>
+        </section>
+
+        {/* Cycle length + sharing */}
+        <section className="rise mt-4 px-4 [animation-delay:180ms]">
+          <div className="card-tint space-y-4 rounded-[28px] bg-sage/30 p-5">
+            <div>
+              <p className={mono}>your usual cycle</p>
+              <div className="mt-2 flex items-center gap-3">
+                <input
+                  type="number"
+                  min={15}
+                  max={60}
+                  value={settings.cycle_length}
+                  onChange={(e) =>
+                    saveSettings.mutate({ cycle_length: Number(e.target.value) || 28 })
+                  }
+                  className={inputCls + " max-w-24"}
+                />
+                <span className="font-display text-base italic text-ink-soft">days between periods</span>
+              </div>
+              <div className="mt-2 flex items-center gap-3">
+                <input
+                  type="number"
+                  min={1}
+                  max={15}
+                  value={settings.period_length}
+                  onChange={(e) =>
+                    saveSettings.mutate({ period_length: Number(e.target.value) || 5 })
+                  }
+                  className={inputCls + " max-w-24"}
+                />
+                <span className="font-display text-base italic text-ink-soft">days of bleeding</span>
+              </div>
+            </div>
+
+            <label className="flex items-start justify-between gap-3 rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/50">
+              <span>
+                <span className="block font-display text-base italic">Share with my person</span>
+                <span className="mt-0.5 block font-mono text-[10px] leading-relaxed text-ink-soft">
+                  Off by default. When on, they see only your cycle length and estimated next date —
+                  never your symptoms or notes.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.share_with_partner}
+                onChange={(e) => saveSettings.mutate({ share_with_partner: e.target.checked })}
+                className="mt-1 size-4 shrink-0 accent-terra"
+              />
+            </label>
+
+            <label className="flex items-start justify-between gap-3 rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/50">
+              <span>
+                <span className="block font-display text-base italic">Remind me</span>
+                <span className="mt-0.5 block font-mono text-[10px] leading-relaxed text-ink-soft">
+                  A quiet alert in Jiv a few days before the estimated date. Only you see it.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                checked={settings.reminder_enabled}
+                onChange={(e) => saveSettings.mutate({ reminder_enabled: e.target.checked })}
+                className="mt-1 size-4 shrink-0 accent-terra"
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Partner's shared summary */}
+        {partner && (
+          <section className="rise mt-4 px-4 [animation-delay:220ms]">
+            <div className="card-tint rounded-[28px] bg-cream/50 p-5">
+              <p className={mono}>shared with you</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                {partner.estimated_next
+                  ? `Your person's estimated next period is around ${format(
+                      parseISO(partner.estimated_next),
+                      "MMMM d",
+                    )}.`
+                  : "Your person is sharing, but hasn't recorded a period yet."}
+              </p>
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                cycle · {partner.cycle_length} days · estimate only
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* History */}
+        <section className="rise mt-6 px-4 [animation-delay:280ms]">
+          <p className="font-display text-xl italic">History</p>
+          <div className="mt-3 space-y-3">
+            {entries.length === 0 && (
+              <p className="rounded-2xl bg-cream/45 p-5 text-center font-display text-base italic text-ink-soft ring-1 ring-cream/50">
+                No entries yet.
+              </p>
+            )}
+            {entries.map((e) => (
+              <div key={e.id} className="card-tint rounded-2xl bg-cream/45 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-display text-base italic">
+                      {format(parseISO(e.start_date), "MMMM d, yyyy")}
+                      {e.end_date ? ` – ${format(parseISO(e.end_date), "MMMM d")}` : ""}
+                    </p>
+                    {e.symptoms.length > 0 && (
+                      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">
+                        {e.symptoms.join(" · ")}
+                      </p>
+                    )}
+                    {e.note && (
+                      <p className="mt-1.5 font-display text-base italic text-ink-soft">{e.note}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      onClick={() => {
+                        setEditing(e);
+                        setOpen(true);
+                      }}
+                      aria-label="Edit entry"
+                      className="rounded-full p-1 text-ink-soft transition-colors hover:text-terra"
+                    >
+                      <Pencil className="size-3.5" />
+                    </button>
+                    <button
+                      onClick={() => removeEntry.mutate(e.id)}
+                      aria-label="Delete entry"
+                      className="rounded-full p-1 text-ink-soft transition-colors hover:text-terra"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <EntryDialog
+        open={open}
+        onOpenChange={setOpen}
+        userId={userId!}
+        entry={editing}
+        onSaved={invalidate}
+      />
+    </div>
+  );
+}
+
+function EntryDialog({
+  open,
+  onOpenChange,
+  userId,
+  entry,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  userId: string;
+  entry: Entry | null;
+  onSaved: () => void;
+}) {
+  const [start, setStart] = useState(todayUtc());
+  const [end, setEnd] = useState("");
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setStart(entry?.start_date ?? todayUtc());
+    setEnd(entry?.end_date ?? "");
+    setSymptoms(entry?.symptoms ?? []);
+    setNote(entry?.note ?? "");
+  }, [open, entry]);
+
+  function toggle(s: string) {
+    setSymptoms((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!start) return;
+    if (end && end < start) {
+      toast.error("The end date can't be before the start date");
+      return;
+    }
+    setBusy(true);
+    const payload = {
+      user_id: userId,
+      start_date: start,
+      end_date: end || null,
+      symptoms,
+      note: note.trim() || null,
+    };
+    const { error } = entry
+      ? await supabase.from("cycle_entries").update(payload).eq("id", entry.id)
+      : await supabase.from("cycle_entries").insert(payload);
+    setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    onSaved();
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="rounded-[24px] bg-paper">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl italic">
+            {entry ? "Edit this entry" : "Record a period"}
+          </DialogTitle>
+        </DialogHeader>
+        <form onSubmit={save} className="space-y-3">
+          <div>
+            <p className={mono}>started</p>
+            <input
+              className={inputCls + " mt-1"}
+              type="date"
+              value={start}
+              onChange={(ev) => setStart(ev.target.value)}
+            />
+          </div>
+          <div>
+            <p className={mono}>ended · optional</p>
+            <input
+              className={inputCls + " mt-1"}
+              type="date"
+              value={end}
+              onChange={(ev) => setEnd(ev.target.value)}
+            />
+          </div>
+          <div>
+            <p className={mono}>how you felt</p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {SYMPTOMS.map((s) => (
+                <button
+                  type="button"
+                  key={s}
+                  onClick={() => toggle(s)}
+                  className={`rounded-full px-3 py-1.5 text-xs ring-1 transition-colors ${
+                    symptoms.includes(s)
+                      ? "bg-butter/80 font-semibold ring-cream/60"
+                      : "bg-cream/55 font-medium ring-cream/50 hover:bg-cream/70"
+                  }`}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+          <input
+            className={inputCls}
+            placeholder="a quiet note, just for you"
+            value={note}
+            onChange={(ev) => setNote(ev.target.value)}
+          />
+          <button
+            type="submit"
+            disabled={busy}
+            className="w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+          >
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
