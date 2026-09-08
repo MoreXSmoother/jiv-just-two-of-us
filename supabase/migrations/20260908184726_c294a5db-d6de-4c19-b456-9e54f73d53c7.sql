@@ -1,0 +1,1 @@
+REVOKE ALL ON FUNCTION public.notify_partner(uuid, uuid, text, text, text, text, uuid) FROM public, anon, authenticated;

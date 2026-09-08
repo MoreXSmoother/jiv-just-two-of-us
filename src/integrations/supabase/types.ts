@@ -460,25 +460,31 @@ export type Database = {
       profiles: {
         Row: {
           avatar_url: string | null
+          birthday: string | null
           created_at: string
           display_name: string
           id: string
+          notify_enabled: boolean
           pair_id: string | null
           updated_at: string
         }
         Insert: {
           avatar_url?: string | null
+          birthday?: string | null
           created_at?: string
           display_name?: string
           id: string
+          notify_enabled?: boolean
           pair_id?: string | null
           updated_at?: string
         }
         Update: {
           avatar_url?: string | null
+          birthday?: string | null
           created_at?: string
           display_name?: string
           id?: string
+          notify_enabled?: boolean
           pair_id?: string | null
           updated_at?: string
         }
