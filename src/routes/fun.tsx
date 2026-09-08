@@ -305,7 +305,11 @@ function Fun({ pairId, userId, partnerName }: { pairId: string; userId: string; 
                   theirs={answers.find((a) => a.activity === "wyr" && a.prompt_id === wyrItem.id && a.user_id !== userId)?.choice ?? null}
                   them={them}
                   pending={answer.isPending}
-                  onPick={(choice) => answer.mutate({ activity: "wyr", prompt_id: wyrItem.id, choice })}
+                  onPick={(choice) => {
+                    setWyrCursor(wyrItem.id);
+                    answer.mutate({ activity: "wyr", prompt_id: wyrItem.id, choice });
+                  }}
+                  onNext={() => setWyrCursor(null)}
                 />
               ) : (
                 <p className="mt-3 font-display text-lg italic">That&rsquo;s all of them, for now.</p>
