@@ -14,6 +14,88 @@ export type Database = {
   }
   public: {
     Tables: {
+      fun_answers: {
+        Row: {
+          activity: string
+          choice: string
+          created_at: string
+          id: string
+          pair_id: string
+          prompt_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          activity: string
+          choice: string
+          created_at?: string
+          id?: string
+          pair_id: string
+          prompt_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          activity?: string
+          choice?: string
+          created_at?: string
+          id?: string
+          pair_id?: string
+          prompt_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fun_answers_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fun_challenges: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          day: string
+          id: string
+          pair_id: string
+          prompt_id: string
+          updated_at: string
+        }
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          day: string
+          id?: string
+          pair_id: string
+          prompt_id: string
+          updated_at?: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          day?: string
+          id?: string
+          pair_id?: string
+          prompt_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fun_challenges_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       memories: {
         Row: {
           author_id: string
