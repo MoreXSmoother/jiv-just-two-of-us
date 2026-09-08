@@ -120,6 +120,8 @@ function FunRoute() {
 function Fun({ pairId, userId, partnerName }: { pairId: string; userId: string; partnerName: string | null }) {
   const queryClient = useQueryClient();
   const day = todayUtc();
+  const [quizCursor, setQuizCursor] = useState<string | null>(null);
+  const [wyrCursor, setWyrCursor] = useState<string | null>(null);
 
   const answersKey = ["fun-answers", pairId] as const;
   const challengeKey = ["fun-challenge", pairId, day] as const;
@@ -211,8 +213,8 @@ function Fun({ pairId, userId, partnerName }: { pairId: string; userId: string; 
   const bothDone = (activity: "quiz" | "wyr", promptId: string) =>
     !!pick(activity, promptId, userId) && answers.some((a) => a.activity === activity && a.prompt_id === promptId && a.user_id !== userId);
 
-  const quizItem = QUIZ.find((q) => !bothDone("quiz", q.id)) ?? null;
-  const wyrItem = WYR.find((w) => !bothDone("wyr", w.id)) ?? null;
+  const quizItem = QUIZ.find((q) => q.id === quizCursor) ?? QUIZ.find((q) => !bothDone("quiz", q.id)) ?? null;
+  const wyrItem = WYR.find((w) => w.id === wyrCursor) ?? WYR.find((w) => !bothDone("wyr", w.id)) ?? null;
   const quizDone = QUIZ.length - QUIZ.filter((q) => !bothDone("quiz", q.id)).length;
   const wyrDone = WYR.length - WYR.filter((w) => !bothDone("wyr", w.id)).length;
   const them = partnerName ?? "them";
