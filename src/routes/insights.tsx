@@ -134,9 +134,9 @@ async function fetchInsights(pairId: string) {
 }
 
 const MOOD_TONE: Record<string, string> = {
-  calm: "bg-sage-soft",
-  busy: "bg-butter-soft",
-  grateful: "bg-rose-soft",
+  calm: "bg-sage/60",
+  busy: "bg-butter/60",
+  grateful: "bg-rose/55",
   tired: "bg-cream",
 };
 
@@ -224,7 +224,7 @@ function Insights({
               <div
                 key={label}
                 className={`rounded-3xl px-4 py-3.5 ring-1 ring-cream/60 ${
-                  i === 0 ? "col-span-2 bg-rose-soft/50" : "bg-cream/60"
+                  i === 0 ? "col-span-2 bg-rose/35" : "bg-cream/60"
                 }`}
               >
                 <p className="font-display text-3xl leading-none">{isLoading ? "·" : value}</p>
@@ -292,7 +292,7 @@ function Insights({
                     </p>
                   </div>
                   <div className="mt-2 h-1.5 rounded-full bg-paper">
-                    <div className="h-1.5 rounded-full bg-sage-soft" style={{ width: `${width}%` }} />
+                    <div className="h-1.5 rounded-full bg-sage/70" style={{ width: `${width}%` }} />
                   </div>
                 </div>
               );
@@ -313,7 +313,7 @@ function Insights({
           </div>
           <div className="mt-3 space-y-2">
             {togetherSince && (
-              <div className="rounded-3xl bg-butter-soft/50 px-4 py-3 ring-1 ring-cream/60">
+              <div className="rounded-3xl bg-butter/40 px-4 py-3 ring-1 ring-cream/60">
                 <p className="text-[13px]">Together since</p>
                 <p className={`mt-1 ${mono}`}>{format(parseISO(togetherSince), "d MMMM yyyy")}</p>
               </div>
