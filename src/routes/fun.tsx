@@ -276,7 +276,11 @@ function Fun({ pairId, userId, partnerName }: { pairId: string; userId: string; 
                   theirs={answers.find((a) => a.activity === "quiz" && a.prompt_id === quizItem.id && a.user_id !== userId)?.choice ?? null}
                   them={them}
                   pending={answer.isPending}
-                  onPick={(choice) => answer.mutate({ activity: "quiz", prompt_id: quizItem.id, choice })}
+                  onPick={(choice) => {
+                    setQuizCursor(quizItem.id);
+                    answer.mutate({ activity: "quiz", prompt_id: quizItem.id, choice });
+                  }}
+                  onNext={() => setQuizCursor(null)}
                 />
               ) : (
                 <p className="mt-3 font-display text-lg italic">
