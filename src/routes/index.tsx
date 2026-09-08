@@ -181,6 +181,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
               >
                 <Heart className="size-3" /> us
               </Link>
+              <NotificationsNavLink />
             </div>
           </div>
           <div className="rise text-right [animation-delay:80ms]">
