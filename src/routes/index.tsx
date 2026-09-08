@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { Copy, ImagePlus, LogOut, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Copy, ImagePlus, MessageCircle, LogOut, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
