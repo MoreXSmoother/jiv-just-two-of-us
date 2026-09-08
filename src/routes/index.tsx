@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { Copy, ImagePlus, LogOut, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Copy, ImagePlus, MessageCircle, LogOut, Pencil, Plus, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
@@ -156,6 +156,12 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
               just two of us
             </p>
+            <Link
+              to="/chat"
+              className="mt-2 inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+            >
+              <MessageCircle className="size-3" /> chat
+            </Link>
           </div>
           <div className="rise text-right [animation-delay:80ms]">
             <p className="font-display text-lg italic leading-tight">
