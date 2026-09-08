@@ -442,6 +442,53 @@ export type Database = {
           },
         ]
       }
+      us_dates: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          kind: string
+          note: string | null
+          on_date: string
+          pair_id: string
+          recurring: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          kind?: string
+          note?: string | null
+          on_date: string
+          pair_id: string
+          recurring?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          on_date?: string
+          pair_id?: string
+          recurring?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "us_dates_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
