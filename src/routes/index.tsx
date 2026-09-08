@@ -156,12 +156,20 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
               just two of us
             </p>
-            <Link
-              to="/chat"
-              className="mt-2 inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
-            >
-              <MessageCircle className="size-3" /> chat
-            </Link>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link
+                to="/chat"
+                className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+              >
+                <MessageCircle className="size-3" /> chat
+              </Link>
+              <Link
+                to="/fun"
+                className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+              >
+                <Sparkles className="size-3" /> fun
+              </Link>
+            </div>
           </div>
           <div className="rise text-right [animation-delay:80ms]">
             <p className="font-display text-lg italic leading-tight">
