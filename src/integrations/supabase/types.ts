@@ -245,6 +245,56 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          body: string | null
+          created_at: string
+          id: string
+          kind: string
+          link: string | null
+          pair_id: string
+          read_at: string | null
+          recipient_id: string
+          source_id: string | null
+          title: string
+        }
+        Insert: {
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          link?: string | null
+          pair_id: string
+          read_at?: string | null
+          recipient_id: string
+          source_id?: string | null
+          title: string
+        }
+        Update: {
+          actor_id?: string | null
+          body?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          link?: string | null
+          pair_id?: string
+          read_at?: string | null
+          recipient_id?: string
+          source_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pairs: {
         Row: {
           created_at: string
@@ -496,7 +546,20 @@ export type Database = {
     Functions: {
       create_pair: { Args: { _together_since?: string }; Returns: string }
       current_pair_id: { Args: never; Returns: string }
+      ensure_date_reminders: { Args: never; Returns: undefined }
       join_pair_by_code: { Args: { _code: string }; Returns: string }
+      notify_partner: {
+        Args: {
+          _actor_id: string
+          _body: string
+          _kind: string
+          _link: string
+          _pair_id: string
+          _source_id: string
+          _title: string
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
