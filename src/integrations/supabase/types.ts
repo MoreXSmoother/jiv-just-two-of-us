@@ -639,6 +639,10 @@ export type Database = {
       current_pair_id: { Args: never; Returns: string }
       deliver_due_letters: { Args: never; Returns: undefined }
       ensure_date_reminders: { Args: never; Returns: undefined }
+      has_daily_answer: {
+        Args: { _day: string; _pair_id: string }
+        Returns: boolean
+      }
       join_pair_by_code: { Args: { _code: string }; Returns: string }
       notify_partner: {
         Args: {
