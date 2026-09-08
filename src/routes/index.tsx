@@ -38,15 +38,17 @@ function Index() {
     if (session === null) navigate({ to: "/auth" });
   }, [session, navigate]);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isFetching } = useQuery({
     queryKey: ["home", userId],
     queryFn: () => fetchHome(userId!),
     enabled: !!userId,
   });
 
   useEffect(() => {
-    if (data && !data.pair) navigate({ to: "/onboarding" });
-  }, [data, navigate]);
+    // Wait for any in-flight refetch: a stale cache entry from before pairing
+    // must not bounce a freshly paired user back to onboarding.
+    if (data && !data.pair && !isFetching) navigate({ to: "/onboarding" });
+  }, [data, isFetching, navigate]);
 
   if (session === undefined || isLoading || !data || !data.pair) {
     return (
