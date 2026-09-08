@@ -327,13 +327,23 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
         {/* Memories */}
         <section className="rise mt-6 px-4 [animation-delay:320ms]">
           <div className="flex items-center justify-between">
-            <p className="font-display text-xl italic">Memories</p>
-            <button
-              onClick={() => setMemoryOpen(true)}
-              className="flex items-center gap-1.5 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft ring-1 ring-line transition-colors hover:bg-cream"
-            >
-              <Plus className="size-3" /> tuck one in
-            </button>
+            <Link to="/memories" className="font-display text-xl italic transition-colors hover:text-terra">
+              Memories
+            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                to="/memories"
+                className="rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft ring-1 ring-line transition-colors hover:bg-cream"
+              >
+                see all
+              </Link>
+              <button
+                onClick={() => setMemoryOpen(true)}
+                className="flex items-center gap-1.5 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft ring-1 ring-line transition-colors hover:bg-cream"
+              >
+                <Plus className="size-3" /> tuck one in
+              </button>
+            </div>
           </div>
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
             tucked between pages
@@ -354,7 +364,15 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                   </p>
                 </div>
                 <div className="card-tint flex-1 rounded-2xl bg-cream/45 p-2.5">
-                  {m.photo_url && (
+                  {m.photo_url && m.media_type === "video" ? (
+                    <video
+                      src={m.photo_url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="aspect-square w-full rounded-xl object-cover outline-1 -outline-offset-1 outline-ink/5"
+                    />
+                  ) : m.photo_url ? (
                     <img
                       src={m.photo_url}
                       alt={m.title}
@@ -363,7 +381,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                       loading="lazy"
                       className="aspect-square w-full rounded-xl object-cover outline-1 -outline-offset-1 outline-ink/5"
                     />
-                  )}
+                  ) : null}
                   <div className="mt-2.5 flex items-start justify-between gap-2">
                     <div>
                       <p className="font-display text-base italic">{m.title}</p>
