@@ -14,6 +14,69 @@ export type Database = {
   }
   public: {
     Tables: {
+      cycle_entries: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          id: string
+          note: string | null
+          start_date: string
+          symptoms: string[]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          note?: string | null
+          start_date: string
+          symptoms?: string[]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          note?: string | null
+          start_date?: string
+          symptoms?: string[]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      cycle_settings: {
+        Row: {
+          created_at: string
+          cycle_length: number
+          period_length: number
+          reminder_enabled: boolean
+          share_with_partner: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          cycle_length?: number
+          period_length?: number
+          reminder_enabled?: boolean
+          share_with_partner?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          cycle_length?: number
+          period_length?: number
+          reminder_enabled?: boolean
+          share_with_partner?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       daily_answers: {
         Row: {
           answer: string
@@ -638,6 +701,7 @@ export type Database = {
       create_pair: { Args: { _together_since?: string }; Returns: string }
       current_pair_id: { Args: never; Returns: string }
       deliver_due_letters: { Args: never; Returns: undefined }
+      ensure_cycle_reminder: { Args: never; Returns: undefined }
       ensure_date_reminders: { Args: never; Returns: undefined }
       has_daily_answer: {
         Args: { _day: string; _pair_id: string }
@@ -655,6 +719,16 @@ export type Database = {
           _title: string
         }
         Returns: undefined
+      }
+      partner_cycle_summary: {
+        Args: never
+        Returns: {
+          cycle_length: number
+          estimated_next: string
+          last_start: string
+          partner_id: string
+          period_length: number
+        }[]
       }
     }
     Enums: {
