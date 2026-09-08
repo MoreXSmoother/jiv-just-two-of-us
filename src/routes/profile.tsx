@@ -72,7 +72,11 @@ function ProfilePage() {
   };
 
   const saveProfile = useMutation({
-    mutationFn: async (patch: Record<string, unknown>) => {
+    mutationFn: async (patch: {
+      display_name?: string;
+      birthday?: string | null;
+      notify_enabled?: boolean;
+    }) => {
       const { error } = await supabase.from("profiles").update(patch).eq("id", userId!);
       if (error) throw error;
     },
