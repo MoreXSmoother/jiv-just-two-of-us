@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { ArrowLeft, ImagePlus, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowLeft, ImagePlus, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, fetchMemories, todayUtc, type MemoryWithUrl } from "@/lib/jiv";
