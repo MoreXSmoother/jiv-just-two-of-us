@@ -204,13 +204,6 @@ function Timeline({
                 <DialogTitle className={mono}>
                   {format(new Date(viewing.happened_on + "T00:00:00"), "EEEE, MMMM d, yyyy")}
                 </DialogTitle>
-                <button
-                  onClick={() => setViewing(null)}
-                  aria-label="Close"
-                  className="rounded-full p-1.5 text-ink-soft transition-colors hover:text-terra"
-                >
-                  <X className="size-4" />
-                </button>
               </DialogHeader>
 
               <div className="flex flex-1 items-center justify-center overflow-hidden px-5 py-4">
