@@ -166,7 +166,7 @@ function Plans({ pairId, userId }: { pairId: string; userId: string }) {
   const fail = (e: Error) => toast.error(e.message);
 
   const saveEvent = useMutation({
-    mutationFn: async (v: { id?: string; title: string; event_date: string; event_time: string | null; notes: string | null }) => {
+    mutationFn: async (v: { id?: string | undefined; title: string; event_date: string; event_time: string | null; notes: string | null }) => {
       if (v.id) {
         const { error } = await supabase
           .from("plan_events")
@@ -268,7 +268,7 @@ function Plans({ pairId, userId }: { pairId: string; userId: string }) {
     onError: fail,
   });
 
-  const [eventForm, setEventForm] = useState<null | { id?: string; title: string; date: string; time: string; notes: string }>(null);
+  const [eventForm, setEventForm] = useState<null | { id?: string | undefined; title: string; date: string; time: string; notes: string }>(null);
   const [goalForm, setGoalForm] = useState<null | { title: string; description: string }>(null);
   const [taskTitle, setTaskTitle] = useState("");
 

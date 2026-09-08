@@ -169,6 +169,12 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
               >
                 <Sparkles className="size-3" /> fun
               </Link>
+              <Link
+                to="/plans"
+                className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+              >
+                <CalendarDays className="size-3" /> plans
+              </Link>
             </div>
           </div>
           <div className="rise text-right [animation-delay:80ms]">
