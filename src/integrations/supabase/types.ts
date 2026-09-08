@@ -21,6 +21,7 @@ export type Database = {
           created_at: string
           happened_on: string
           id: string
+          media_type: string
           pair_id: string
           photo_path: string | null
           title: string
@@ -31,6 +32,7 @@ export type Database = {
           created_at?: string
           happened_on?: string
           id?: string
+          media_type?: string
           pair_id: string
           photo_path?: string | null
           title: string
@@ -41,6 +43,7 @@ export type Database = {
           created_at?: string
           happened_on?: string
           id?: string
+          media_type?: string
           pair_id?: string
           photo_path?: string | null
           title?: string
