@@ -14,6 +14,47 @@ export type Database = {
   }
   public: {
     Tables: {
+      daily_answers: {
+        Row: {
+          answer: string
+          created_at: string
+          day: string
+          id: string
+          pair_id: string
+          prompt_id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          answer: string
+          created_at?: string
+          day?: string
+          id?: string
+          pair_id: string
+          prompt_id: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          day?: string
+          id?: string
+          pair_id?: string
+          prompt_id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_answers_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fun_answers: {
         Row: {
           activity: string
@@ -89,6 +130,50 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "fun_challenges_pair_id_fkey"
+            columns: ["pair_id"]
+            isOneToOne: false
+            referencedRelation: "pairs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      love_letters: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          deliver_at: string | null
+          id: string
+          pair_id: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          deliver_at?: string | null
+          id?: string
+          pair_id: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          deliver_at?: string | null
+          id?: string
+          pair_id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "love_letters_pair_id_fkey"
             columns: ["pair_id"]
             isOneToOne: false
             referencedRelation: "pairs"
@@ -552,6 +637,7 @@ export type Database = {
     Functions: {
       create_pair: { Args: { _together_since?: string }; Returns: string }
       current_pair_id: { Args: never; Returns: string }
+      deliver_due_letters: { Args: never; Returns: undefined }
       ensure_date_reminders: { Args: never; Returns: undefined }
       join_pair_by_code: { Args: { _code: string }; Returns: string }
       notify_partner: {
