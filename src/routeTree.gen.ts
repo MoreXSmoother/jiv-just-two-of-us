@@ -14,6 +14,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
 import { Route as DailyRouteImport } from './routes/daily'
 import { Route as FunRouteImport } from './routes/fun'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as MemoriesRouteImport } from './routes/memories'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
@@ -44,6 +45,11 @@ const DailyRoute = DailyRouteImport.update({
 const FunRoute = FunRouteImport.update({
   id: '/fun',
   path: '/fun',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MemoriesRoute = MemoriesRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/chat': typeof ChatRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
+  '/insights': typeof InsightsRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
+  '/insights': typeof InsightsRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/chat': typeof ChatRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
+  '/insights': typeof InsightsRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/daily'
     | '/fun'
+    | '/insights'
     | '/memories'
     | '/notifications'
     | '/onboarding'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/daily'
     | '/fun'
+    | '/insights'
     | '/memories'
     | '/notifications'
     | '/onboarding'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/daily'
     | '/fun'
+    | '/insights'
     | '/memories'
     | '/notifications'
     | '/onboarding'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   DailyRoute: typeof DailyRoute
   FunRoute: typeof FunRoute
+  InsightsRoute: typeof InsightsRoute
   MemoriesRoute: typeof MemoriesRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/fun'
       fullPath: '/fun'
       preLoaderRoute: typeof FunRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/memories': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   DailyRoute: DailyRoute,
   FunRoute: FunRoute,
+  InsightsRoute: InsightsRoute,
   MemoriesRoute: MemoriesRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
