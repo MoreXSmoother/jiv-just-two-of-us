@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { Bell, CalendarDays, Copy, Feather, Heart, ImagePlus, MessageCircle, LogOut, Pencil, Plus, Sparkles, Trash2, UserRound, X } from "lucide-react";
+import { Bell, CalendarDays, Copy, Feather, Heart, ImagePlus, LineChart, MessageCircle, LogOut, Pencil, Plus, Sparkles, Trash2, UserRound, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
@@ -187,6 +187,12 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                 className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
               >
                 <Heart className="size-3" /> us
+              </Link>
+              <Link
+                to="/insights"
+                className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+              >
+                <LineChart className="size-3" /> insights
               </Link>
               <NotificationsNavLink />
               <Link
