@@ -51,6 +51,9 @@ type Settings = {
   period_length: number;
   share_with_partner: boolean;
   reminder_enabled: boolean;
+  checkin_snoozed_on: string | null;
+  checkin_answered_on: string | null;
+  estimate_delayed_from: string | null;
 };
 
 type PartnerSummary = {
