@@ -51,6 +51,9 @@ type Settings = {
   period_length: number;
   share_with_partner: boolean;
   reminder_enabled: boolean;
+  checkin_snoozed_on: string | null;
+  checkin_answered_on: string | null;
+  estimate_delayed_from: string | null;
 };
 
 type PartnerSummary = {
@@ -75,13 +78,14 @@ function CyclePage() {
     queryKey: ["cycle", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const [entriesRes, settingsRes, partnerRes] = await Promise.all([
+      const [entriesRes, settingsRes, partnerRes, meRes] = await Promise.all([
         supabase
           .from("cycle_entries")
           .select("*")
           .order("start_date", { ascending: false }),
         supabase.from("cycle_settings").select("*").eq("user_id", userId!).maybeSingle(),
         supabase.rpc("partner_cycle_summary"),
+        supabase.from("profiles").select("gender").eq("id", userId!).maybeSingle(),
       ]);
       if (entriesRes.error) throw entriesRes.error;
       if (settingsRes.error) throw settingsRes.error;
@@ -92,11 +96,15 @@ function CyclePage() {
           period_length: 5,
           share_with_partner: false,
           reminder_enabled: false,
+          checkin_snoozed_on: null,
+          checkin_answered_on: null,
+          estimate_delayed_from: null,
         };
       return {
         entries: (entriesRes.data ?? []) as Entry[],
         settings,
         partner: ((partnerRes.data ?? [])[0] ?? null) as PartnerSummary | null,
+        gender: (meRes.data?.gender ?? null) as string | null,
       };
     },
   });
@@ -127,8 +135,37 @@ function CyclePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const startedToday = useMutation({
+    mutationFn: async () => {
+      const today = todayUtc();
+      const { error } = await supabase
+        .from("cycle_entries")
+        .insert({ user_id: userId!, start_date: today, symptoms: [] });
+      if (error) throw error;
+      const { error: sErr } = await supabase
+        .from("cycle_settings")
+        .upsert(
+          {
+            ...data!.settings,
+            user_id: userId!,
+            checkin_answered_on: today,
+            checkin_snoozed_on: null,
+            estimate_delayed_from: null,
+          },
+          { onConflict: "user_id" },
+        );
+      if (sErr) throw sErr;
+    },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Noted — take it gently today");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const [editing, setEditing] = useState<Entry | null>(null);
   const [open, setOpen] = useState(false);
+
 
   // Gentle reminder check on open.
   useEffect(() => {
@@ -143,13 +180,29 @@ function CyclePage() {
     );
   }
 
-  const { entries, settings, partner } = data;
+  const { entries, settings, partner, gender } = data;
+
+  // Only she keeps a cycle page; her person sees a limited view when she shares.
+  if (gender !== "female") return <PartnerCycleView partner={partner} gender={gender} />;
+
   const last = entries[0] ?? null;
   const estimatedNext = last ? addDays(parseISO(last.start_date), settings.cycle_length) : null;
   const dayOfCycle = last
     ? differenceInCalendarDays(new Date(), parseISO(last.start_date)) + 1
     : null;
   const daysAway = estimatedNext ? differenceInCalendarDays(estimatedNext, new Date()) : null;
+
+  const today = todayUtc();
+  const estimateIso = estimatedNext ? format(estimatedNext, "yyyy-MM-dd") : null;
+  const later = !!estimateIso && today > estimateIso;
+  const askCheckin =
+    !!estimateIso &&
+    today >= estimateIso &&
+    settings.checkin_snoozed_on !== today &&
+    settings.checkin_answered_on !== today &&
+    !entries.some((e) => e.start_date >= estimateIso);
+  const delayedNoted = !!estimateIso && settings.estimate_delayed_from === estimateIso && later;
+
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
@@ -177,6 +230,26 @@ function CyclePage() {
             <Plus className="size-3" /> record
           </button>
         </header>
+
+        {/* Later than the estimate */}
+        {delayedNoted && (
+          <section className="rise mb-4 px-4">
+            <div className="card-tint rounded-[28px] bg-cream/50 p-5">
+              <p className={mono}>a little later than the estimate</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                Your period hasn't started yet. Estimates simply shift sometimes — nothing here
+                means anything more than that.
+              </p>
+              <button
+                onClick={() => startedToday.mutate()}
+                disabled={startedToday.isPending}
+                className="mt-3 w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+              >
+                It started today
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* Current status */}
         <section className="rise px-4">
@@ -363,6 +436,15 @@ function CyclePage() {
         </section>
       </div>
 
+      <CheckinDialog
+        open={askCheckin}
+        settings={settings}
+        userId={userId!}
+        onStarted={() => startedToday.mutate()}
+        estimateIso={estimateIso}
+        onSaved={invalidate}
+      />
+
       <EntryDialog
         open={open}
         onOpenChange={setOpen}
@@ -494,5 +576,132 @@ function EntryDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Gentle "did it start?" check-in on or after the estimated date. */
+function CheckinDialog({
+  open,
+  settings,
+  userId,
+  estimateIso,
+  onStarted,
+  onSaved,
+}: {
+  open: boolean;
+  settings: Settings;
+  userId: string;
+  estimateIso: string | null;
+  onStarted: () => void;
+  onSaved: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  async function answer(patch: Partial<Settings>) {
+    setBusy(true);
+    const { error } = await supabase
+      .from("cycle_settings")
+      .upsert({ ...settings, ...patch, user_id: userId }, { onConflict: "user_id" });
+    setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    onSaved();
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={() => answer({ checkin_snoozed_on: todayUtc() })}>
+      <DialogContent className="rounded-[24px] bg-paper">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl italic">Did your period start?</DialogTitle>
+        </DialogHeader>
+        <p className="font-mono text-[10px] leading-relaxed text-ink-soft">
+          Only you see this. Whatever you answer simply helps the estimate stay closer to you.
+        </p>
+        <div className="space-y-2">
+          <button
+            disabled={busy}
+            onClick={onStarted}
+            className="w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+          >
+            Yes, it started
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              answer({ checkin_answered_on: todayUtc(), estimate_delayed_from: estimateIso })
+            }
+            className="w-full rounded-2xl bg-cream/60 py-2.5 text-sm font-medium ring-1 ring-line transition-colors hover:bg-cream disabled:opacity-60"
+          >
+            Not yet
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => answer({ checkin_snoozed_on: todayUtc() })}
+            className="w-full rounded-2xl bg-paper/70 py-2.5 text-sm ring-1 ring-line transition-colors hover:bg-cream disabled:opacity-60"
+          >
+            Remind me later
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What her person sees — only when she has turned sharing on. */
+function PartnerCycleView({
+  partner,
+  gender,
+}: {
+  partner: PartnerSummary | null;
+  gender: string | null;
+}) {
+  return (
+    <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
+      <div className="mx-auto max-w-md px-4 pb-12 pt-6">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft transition-colors hover:text-terra"
+        >
+          <ArrowLeft className="size-3" /> home
+        </Link>
+        <p className="mt-2 font-display text-2xl italic leading-none">Their cycle</p>
+        <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
+          only what they chose to share
+        </p>
+
+        <div className="card-tint mt-5 rounded-[28px] bg-rose/35 p-5">
+          {partner ? (
+            <>
+              <p className={mono}>shared with you</p>
+              <p className="mt-2 font-display text-xl italic leading-snug">
+                {partner.estimated_next
+                  ? `Their estimated next period is around ${format(
+                      parseISO(partner.estimated_next),
+                      "MMMM d",
+                    )}.`
+                  : "They're sharing, but haven't recorded a period yet."}
+              </p>
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                cycle · {partner.cycle_length} days · estimate only
+              </p>
+              <p className="mt-3 font-mono text-[10px] leading-relaxed text-ink-soft">
+                Symptoms and notes stay private. This is an estimate, not medical advice.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={mono}>nothing shared</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                {gender === "male"
+                  ? "This page stays empty unless your person turns sharing on."
+                  : "Set whether you're female or male on your page to see your own cycle here."}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
