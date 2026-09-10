@@ -231,6 +231,26 @@ function CyclePage() {
           </button>
         </header>
 
+        {/* Later than the estimate */}
+        {delayedNoted && (
+          <section className="rise mb-4 px-4">
+            <div className="card-tint rounded-[28px] bg-cream/50 p-5">
+              <p className={mono}>a little later than the estimate</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                Your period hasn't started yet. Estimates simply shift sometimes — nothing here
+                means anything more than that.
+              </p>
+              <button
+                onClick={() => startedToday.mutate()}
+                disabled={startedToday.isPending}
+                className="mt-3 w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+              >
+                It started today
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Current status */}
         <section className="rise px-4">
           <div className="card-tint rounded-[28px] bg-rose/35 p-5">
