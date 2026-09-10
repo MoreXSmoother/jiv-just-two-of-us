@@ -180,13 +180,29 @@ function CyclePage() {
     );
   }
 
-  const { entries, settings, partner } = data;
+  const { entries, settings, partner, gender } = data;
+
+  // Only she keeps a cycle page; her person sees a limited view when she shares.
+  if (gender !== "female") return <PartnerCycleView partner={partner} gender={gender} />;
+
   const last = entries[0] ?? null;
   const estimatedNext = last ? addDays(parseISO(last.start_date), settings.cycle_length) : null;
   const dayOfCycle = last
     ? differenceInCalendarDays(new Date(), parseISO(last.start_date)) + 1
     : null;
   const daysAway = estimatedNext ? differenceInCalendarDays(estimatedNext, new Date()) : null;
+
+  const today = todayUtc();
+  const estimateIso = estimatedNext ? format(estimatedNext, "yyyy-MM-dd") : null;
+  const later = !!estimateIso && today > estimateIso;
+  const askCheckin =
+    !!estimateIso &&
+    today >= estimateIso &&
+    settings.checkin_snoozed_on !== today &&
+    settings.checkin_answered_on !== today &&
+    !entries.some((e) => e.start_date >= estimateIso);
+  const delayedNoted = !!estimateIso && settings.estimate_delayed_from === estimateIso && later;
+
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
