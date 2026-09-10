@@ -578,3 +578,130 @@ function EntryDialog({
     </Dialog>
   );
 }
+
+/** Gentle "did it start?" check-in on or after the estimated date. */
+function CheckinDialog({
+  open,
+  settings,
+  userId,
+  estimateIso,
+  onStarted,
+  onSaved,
+}: {
+  open: boolean;
+  settings: Settings;
+  userId: string;
+  estimateIso: string | null;
+  onStarted: () => void;
+  onSaved: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  async function answer(patch: Partial<Settings>) {
+    setBusy(true);
+    const { error } = await supabase
+      .from("cycle_settings")
+      .upsert({ ...settings, ...patch, user_id: userId }, { onConflict: "user_id" });
+    setBusy(false);
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    onSaved();
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={() => answer({ checkin_snoozed_on: todayUtc() })}>
+      <DialogContent className="rounded-[24px] bg-paper">
+        <DialogHeader>
+          <DialogTitle className="font-display text-xl italic">Did your period start?</DialogTitle>
+        </DialogHeader>
+        <p className="font-mono text-[10px] leading-relaxed text-ink-soft">
+          Only you see this. Whatever you answer simply helps the estimate stay closer to you.
+        </p>
+        <div className="space-y-2">
+          <button
+            disabled={busy}
+            onClick={onStarted}
+            className="w-full rounded-2xl bg-terra py-2.5 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
+          >
+            Yes, it started
+          </button>
+          <button
+            disabled={busy}
+            onClick={() =>
+              answer({ checkin_answered_on: todayUtc(), estimate_delayed_from: estimateIso })
+            }
+            className="w-full rounded-2xl bg-cream/60 py-2.5 text-sm font-medium ring-1 ring-line transition-colors hover:bg-cream disabled:opacity-60"
+          >
+            Not yet
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => answer({ checkin_snoozed_on: todayUtc() })}
+            className="w-full rounded-2xl bg-paper/70 py-2.5 text-sm ring-1 ring-line transition-colors hover:bg-cream disabled:opacity-60"
+          >
+            Remind me later
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** What her person sees — only when she has turned sharing on. */
+function PartnerCycleView({
+  partner,
+  gender,
+}: {
+  partner: PartnerSummary | null;
+  gender: string | null;
+}) {
+  return (
+    <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
+      <div className="mx-auto max-w-md px-4 pb-12 pt-6">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft transition-colors hover:text-terra"
+        >
+          <ArrowLeft className="size-3" /> home
+        </Link>
+        <p className="mt-2 font-display text-2xl italic leading-none">Their cycle</p>
+        <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
+          only what they chose to share
+        </p>
+
+        <div className="card-tint mt-5 rounded-[28px] bg-rose/35 p-5">
+          {partner ? (
+            <>
+              <p className={mono}>shared with you</p>
+              <p className="mt-2 font-display text-xl italic leading-snug">
+                {partner.estimated_next
+                  ? `Their estimated next period is around ${format(
+                      parseISO(partner.estimated_next),
+                      "MMMM d",
+                    )}.`
+                  : "They're sharing, but haven't recorded a period yet."}
+              </p>
+              <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                cycle · {partner.cycle_length} days · estimate only
+              </p>
+              <p className="mt-3 font-mono text-[10px] leading-relaxed text-ink-soft">
+                Symptoms and notes stay private. This is an estimate, not medical advice.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className={mono}>nothing shared</p>
+              <p className="mt-2 font-display text-lg italic leading-snug">
+                {gender === "male"
+                  ? "This page stays empty unless your person turns sharing on."
+                  : "Set whether you're female or male on your page to see your own cycle here."}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
