@@ -735,3 +735,34 @@ function NotificationsNavLink() {
     </Link>
   );
 }
+
+/** Cycle is hers by default; her person only sees a link once she shares. */
+function CycleNavLink({ userId }: { userId: string }) {
+  const { data } = useQuery({
+    queryKey: ["cycle-nav", userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const [me, shared] = await Promise.all([
+        supabase.from("profiles").select("gender").eq("id", userId).maybeSingle(),
+        supabase.rpc("partner_cycle_summary"),
+      ]);
+      return {
+        gender: (me.data?.gender ?? null) as string | null,
+        shared: ((shared.data ?? []) as unknown[]).length > 0,
+      };
+    },
+  });
+
+  if (!data) return null;
+  const mine = data.gender === "female";
+  if (!mine && !data.shared) return null;
+
+  return (
+    <Link
+      to="/cycle"
+      className="inline-flex items-center gap-1 rounded-full bg-cream/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-cream"
+    >
+      <Droplet className="size-3" /> {mine ? "cycle" : "their cycle"}
+    </Link>
+  );
+}
