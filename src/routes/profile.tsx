@@ -42,7 +42,7 @@ function ProfilePage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, birthday, notify_enabled, pair_id")
+        .select("id, display_name, avatar_url, birthday, notify_enabled, pair_id, gender")
         .eq("id", userId!)
         .maybeSingle();
       if (error) throw error;
@@ -76,6 +76,7 @@ function ProfilePage() {
       display_name?: string;
       birthday?: string | null;
       notify_enabled?: boolean;
+      gender?: string | null;
     }) => {
       const { error } = await supabase.from("profiles").update(patch).eq("id", userId!);
       if (error) throw error;
@@ -227,6 +228,29 @@ function ProfilePage() {
                   value={birthday}
                   onChange={(e) => setBirthday(e.target.value)}
                 />
+              </div>
+              <div>
+                <p className={mono}>you are</p>
+                <div className="mt-1.5 flex gap-2">
+                  {(["female", "male"] as const).map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => saveProfile.mutate({ gender: g })}
+                      className={`grow rounded-2xl py-2.5 text-sm ring-1 transition-colors ${
+                        profile.gender === g
+                          ? "bg-butter/80 font-semibold ring-cream/60"
+                          : "bg-paper/70 font-medium ring-line hover:bg-cream/70"
+                      }`}
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-ink-soft">
+                  you can change this any time — it only decides whether the cycle page is yours to
+                  keep
+                </p>
               </div>
               <button
                 onClick={() =>
