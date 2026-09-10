@@ -135,8 +135,37 @@ function CyclePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const startedToday = useMutation({
+    mutationFn: async () => {
+      const today = todayUtc();
+      const { error } = await supabase
+        .from("cycle_entries")
+        .insert({ user_id: userId!, start_date: today, symptoms: [] });
+      if (error) throw error;
+      const { error: sErr } = await supabase
+        .from("cycle_settings")
+        .upsert(
+          {
+            ...data!.settings,
+            user_id: userId!,
+            checkin_answered_on: today,
+            checkin_snoozed_on: null,
+            estimate_delayed_from: null,
+          },
+          { onConflict: "user_id" },
+        );
+      if (sErr) throw sErr;
+    },
+    onSuccess: () => {
+      invalidate();
+      toast.success("Noted — take it gently today");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const [editing, setEditing] = useState<Entry | null>(null);
   const [open, setOpen] = useState(false);
+
 
   // Gentle reminder check on open.
   useEffect(() => {
