@@ -78,13 +78,14 @@ function CyclePage() {
     queryKey: ["cycle", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const [entriesRes, settingsRes, partnerRes] = await Promise.all([
+      const [entriesRes, settingsRes, partnerRes, meRes] = await Promise.all([
         supabase
           .from("cycle_entries")
           .select("*")
           .order("start_date", { ascending: false }),
         supabase.from("cycle_settings").select("*").eq("user_id", userId!).maybeSingle(),
         supabase.rpc("partner_cycle_summary"),
+        supabase.from("profiles").select("gender").eq("id", userId!).maybeSingle(),
       ]);
       if (entriesRes.error) throw entriesRes.error;
       if (settingsRes.error) throw settingsRes.error;
@@ -95,11 +96,15 @@ function CyclePage() {
           period_length: 5,
           share_with_partner: false,
           reminder_enabled: false,
+          checkin_snoozed_on: null,
+          checkin_answered_on: null,
+          estimate_delayed_from: null,
         };
       return {
         entries: (entriesRes.data ?? []) as Entry[],
         settings,
         partner: ((partnerRes.data ?? [])[0] ?? null) as PartnerSummary | null,
+        gender: (meRes.data?.gender ?? null) as string | null,
       };
     },
   });
