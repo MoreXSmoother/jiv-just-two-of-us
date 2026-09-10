@@ -436,6 +436,15 @@ function CyclePage() {
         </section>
       </div>
 
+      <CheckinDialog
+        open={askCheckin}
+        settings={settings}
+        userId={userId!}
+        onStarted={() => startedToday.mutate()}
+        estimateIso={estimateIso}
+        onSaved={invalidate}
+      />
+
       <EntryDialog
         open={open}
         onOpenChange={setOpen}
