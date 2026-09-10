@@ -49,8 +49,11 @@ export type Database = {
       }
       cycle_settings: {
         Row: {
+          checkin_answered_on: string | null
+          checkin_snoozed_on: string | null
           created_at: string
           cycle_length: number
+          estimate_delayed_from: string | null
           period_length: number
           reminder_enabled: boolean
           share_with_partner: boolean
@@ -58,8 +61,11 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          checkin_answered_on?: string | null
+          checkin_snoozed_on?: string | null
           created_at?: string
           cycle_length?: number
+          estimate_delayed_from?: string | null
           period_length?: number
           reminder_enabled?: boolean
           share_with_partner?: boolean
@@ -67,8 +73,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          checkin_answered_on?: string | null
+          checkin_snoozed_on?: string | null
           created_at?: string
           cycle_length?: number
+          estimate_delayed_from?: string | null
           period_length?: number
           reminder_enabled?: boolean
           share_with_partner?: boolean
@@ -611,6 +620,7 @@ export type Database = {
           birthday: string | null
           created_at: string
           display_name: string
+          gender: string | null
           id: string
           notify_enabled: boolean
           pair_id: string | null
@@ -621,6 +631,7 @@ export type Database = {
           birthday?: string | null
           created_at?: string
           display_name?: string
+          gender?: string | null
           id: string
           notify_enabled?: boolean
           pair_id?: string | null
@@ -631,6 +642,7 @@ export type Database = {
           birthday?: string | null
           created_at?: string
           display_name?: string
+          gender?: string | null
           id?: string
           notify_enabled?: boolean
           pair_id?: string | null
