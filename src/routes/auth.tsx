@@ -25,20 +25,39 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Session check aur auto-navigate
+  // Agar already logged in hai toh home par bhejo
   useEffect(() => {
     if (session) {
       navigate({ to: "/" });
     }
   }, [session, navigate]);
 
-  // OAuth hash / session exchange listener
+  // Google OAuth Code Exchange Handler
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
+
+    if (code) {
+      setBusy(true);
+      supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+        if (!error) {
+          navigate({ to: "/" });
+        } else {
+          // Agar hash based token ho
+          supabase.auth.getSession().then(({ data }) => {
+            if (data.session) navigate({ to: "/" });
+            else setBusy(false);
+          });
+        }
+      });
+    }
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-      if (s) {
+      if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
         navigate({ to: "/" });
       }
     });
+
     return () => subscription.unsubscribe();
   }, [navigate]);
 
@@ -154,9 +173,10 @@ function AuthPage() {
 
           <button
             onClick={signInWithGoogle}
-            className="w-full rounded-2xl bg-paper/70 ring-1 ring-line py-3 text-sm font-medium text-ink transition-colors hover:bg-cream"
+            disabled={busy}
+            className="w-full rounded-2xl bg-paper/70 ring-1 ring-line py-3 text-sm font-medium text-ink transition-colors hover:bg-cream disabled:opacity-60"
           >
-            Continue with Google
+            {busy ? "Signing in..." : "Continue with Google"}
           </button>
         </div>
 
