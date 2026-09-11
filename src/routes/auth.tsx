@@ -25,16 +25,33 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Redirect if already logged in or session found
+  // Handle OAuth callback + auth state changes
   useEffect(() => {
-    if (session) {
-      navigate({ to: "/" });
-    }
-  }, [session, navigate]);
+    const handleOAuthCallback = async () => {
+      const code = new URLSearchParams(window.location.search).get("code");
 
-  // Supabase auth state listener for OAuth & password sign-in
-  useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
+      if (!code) return;
+
+      setBusy(true);
+
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+      if (error) {
+        console.error("OAuth code exchange failed:", error);
+        toast.error("Google sign-in failed.");
+        setBusy(false);
+        return;
+      }
+
+      window.history.replaceState({}, "", "/");
+      window.location.href = "/";
+    };
+
+    handleOAuthCallback();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, currentSession) => {
       if (currentSession) {
         window.location.href = "/";
       }
@@ -43,28 +60,49 @@ function AuthPage() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Redirect if already logged in
+  useEffect(() => {
+    if (session) {
+      navigate({ to: "/" });
+    }
+  }, [session, navigate]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+
     try {
       if (mode === "up") {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { 
-            data: { display_name: name || undefined }, 
-            emailRedirectTo: `${window.location.origin}/` 
+          options: {
+            data: {
+              display_name: name || undefined,
+            },
+            emailRedirectTo: `${window.location.origin}/`,
           },
         });
+
         if (error) throw error;
-        toast.success("Check your email to confirm, then come back and sign in.");
+
+        toast.success(
+          "Check your email to confirm, then come back and sign in."
+        );
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
         if (error) throw error;
+
         window.location.href = "/";
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      toast.error(
+        err instanceof Error ? err.message : "Something went wrong"
+      );
     } finally {
       setBusy(false);
     }
@@ -73,16 +111,20 @@ function AuthPage() {
   async function signInWithGoogle() {
     try {
       setBusy(true);
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
           redirectTo: `${window.location.origin}/`,
         },
       });
+
       if (error) throw error;
     } catch (err) {
       setBusy(false);
-      toast.error(err instanceof Error ? err.message : "Google sign-in failed.");
+      toast.error(
+        err instanceof Error ? err.message : "Google sign-in failed."
+      );
     }
   }
 
@@ -106,7 +148,9 @@ function AuthPage() {
                 key={m}
                 onClick={() => setMode(m)}
                 className={`rounded-xl py-2 text-xs font-medium transition-colors ${
-                  mode === m ? "bg-cream text-ink shadow-sm" : "text-ink-soft"
+                  mode === m
+                    ? "bg-cream text-ink shadow-sm"
+                    : "text-ink-soft"
                 }`}
               >
                 {m === "in" ? "Sign in" : "Create account"}
@@ -124,6 +168,7 @@ function AuthPage() {
                 autoComplete="name"
               />
             )}
+
             <input
               className={inputCls}
               type="email"
@@ -133,6 +178,7 @@ function AuthPage() {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
             />
+
             <input
               className={inputCls}
               type="password"
@@ -143,18 +189,25 @@ function AuthPage() {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === "in" ? "current-password" : "new-password"}
             />
+
             <button
               type="submit"
               disabled={busy}
               className="w-full rounded-2xl bg-terra py-3 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
             >
-              {busy ? "One moment…" : mode === "in" ? "Step inside" : "Begin, together"}
+              {busy
+                ? "One moment…"
+                : mode === "in"
+                  ? "Step inside"
+                  : "Begin, together"}
             </button>
           </form>
 
           <div className="my-4 flex items-center gap-3">
             <span className="h-px flex-1 bg-line" />
-            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">or</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-soft">
+              or
+            </span>
             <span className="h-px flex-1 bg-line" />
           </div>
 
@@ -173,4 +226,4 @@ function AuthPage() {
       </div>
     </div>
   );
-}
+      }
