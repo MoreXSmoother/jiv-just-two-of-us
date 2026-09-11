@@ -25,41 +25,49 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Agar already logged in hai toh home par bhejo
+  // Jab bhi session detect ho (chahe direct ho ya redirect ke baad)
   useEffect(() => {
     if (session) {
       navigate({ to: "/" });
     }
   }, [session, navigate]);
 
-  // Google OAuth Code Exchange Handler
+  // Handle OAuth code/hash return explicitly
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("code");
+    const handleAuthRedirect = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
 
-    if (code) {
-      setBusy(true);
-      supabase.auth.exchangeCodeForSession(code).then(({ error }) => {
+      if (code) {
+        setBusy(true);
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
         if (!error) {
-          navigate({ to: "/" });
-        } else {
-          // Agar hash based token ho
-          supabase.auth.getSession().then(({ data }) => {
-            if (data.session) navigate({ to: "/" });
-            else setBusy(false);
-          });
+          window.location.href = "/";
+          return;
+        }
+      }
+
+      // Hash-based token check (#access_token=...)
+      if (window.location.hash.includes("access_token")) {
+        setBusy(true);
+        const { data } = await supabase.auth.getSession();
+        if (data.session) {
+          window.location.href = "/";
+          return;
+        }
+      }
+
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+        if (s) {
+          window.location.href = "/";
         }
       });
-    }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-      if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
-        navigate({ to: "/" });
-      }
-    });
+      return () => subscription.unsubscribe();
+    };
 
-    return () => subscription.unsubscribe();
-  }, [navigate]);
+    handleAuthRedirect();
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -76,7 +84,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate({ to: "/" });
+        window.location.href = "/";
       }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Something went wrong");
@@ -87,6 +95,7 @@ function AuthPage() {
 
   async function signInWithGoogle() {
     try {
+      setBusy(true);
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -95,6 +104,7 @@ function AuthPage() {
       });
       if (error) throw error;
     } catch (err) {
+      setBusy(false);
       toast.error(err instanceof Error ? err.message : "Google sign-in failed.");
     }
   }
