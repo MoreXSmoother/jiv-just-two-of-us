@@ -25,48 +25,22 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Jab bhi session detect ho (chahe direct ho ya redirect ke baad)
+  // Redirect if already logged in or session found
   useEffect(() => {
     if (session) {
       navigate({ to: "/" });
     }
   }, [session, navigate]);
 
-  // Handle OAuth code/hash return explicitly
+  // Supabase auth state listener for OAuth & password sign-in
   useEffect(() => {
-    const handleAuthRedirect = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const code = params.get("code");
-
-      if (code) {
-        setBusy(true);
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!error) {
-          window.location.href = "/";
-          return;
-        }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, currentSession) => {
+      if (currentSession) {
+        window.location.href = "/";
       }
+    });
 
-      // Hash-based token check (#access_token=...)
-      if (window.location.hash.includes("access_token")) {
-        setBusy(true);
-        const { data } = await supabase.auth.getSession();
-        if (data.session) {
-          window.location.href = "/";
-          return;
-        }
-      }
-
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
-        if (s) {
-          window.location.href = "/";
-        }
-      });
-
-      return () => subscription.unsubscribe();
-    };
-
-    handleAuthRedirect();
+    return () => subscription.unsubscribe();
   }, []);
 
   async function submit(e: React.FormEvent) {
@@ -77,7 +51,10 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name || undefined }, emailRedirectTo: `${window.location.origin}/auth` },
+          options: { 
+            data: { display_name: name || undefined }, 
+            emailRedirectTo: `${window.location.origin}/` 
+          },
         });
         if (error) throw error;
         toast.success("Check your email to confirm, then come back and sign in.");
@@ -99,7 +76,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth`,
+          redirectTo: `${window.location.origin}/`,
         },
       });
       if (error) throw error;
