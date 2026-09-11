@@ -25,9 +25,22 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Session check aur auto-navigate
   useEffect(() => {
-    if (session) navigate({ to: "/" });
+    if (session) {
+      navigate({ to: "/" });
+    }
   }, [session, navigate]);
+
+  // OAuth hash / session exchange listener
+  useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, s) => {
+      if (s) {
+        navigate({ to: "/" });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [navigate]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -37,7 +50,7 @@ function AuthPage() {
         const { error } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { display_name: name || undefined }, emailRedirectTo: window.location.origin },
+          options: { data: { display_name: name || undefined }, emailRedirectTo: `${window.location.origin}/auth` },
         });
         if (error) throw error;
         toast.success("Check your email to confirm, then come back and sign in.");
@@ -54,11 +67,17 @@ function AuthPage() {
   }
 
   async function signInWithGoogle() {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
-    if (error) toast.error("Google sign-in didn't work. Try email instead.");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+        },
+      });
+      if (error) throw error;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Google sign-in failed.");
+    }
   }
 
   const inputCls =
