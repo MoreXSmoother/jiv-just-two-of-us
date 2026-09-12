@@ -223,7 +223,7 @@ function Us({
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
-      <div className="mx-auto max-w-md pb-14">
+      <div className="mx-auto w-full max-w-3xl pb-14">
         <header className="flex items-center justify-between px-5 pb-4 pt-6">
           <Link
             to="/"

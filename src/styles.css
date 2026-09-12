@@ -145,3 +145,22 @@
       11px 17px;
   }
 }
+
+/* Responsive journal layout: preserve the narrow reading rhythm on phones,
+   while allowing tablets and desktops to use their available canvas. */
+@layer base {
+  html, body, #root { width: 100%; min-width: 0; overflow-x: hidden; }
+  button, a, input, textarea, select { touch-action: manipulation; }
+}
+
+@media (min-width: 768px) {
+  main, header, footer { max-width: 100%; }
+}
+
+@media (min-width: 1024px) {
+  .max-w-3xl { max-width: 64rem; }
+}
+
+@media (max-width: 480px) {
+  .max-w-3xl { max-width: 100%; }
+}
