@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { todayUtc } from "@/lib/jiv";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { JivLogo } from "@/components/jiv-logo";
 
 export const Route = createFileRoute("/cycle")({
   head: () => ({
@@ -175,7 +176,7 @@ function CyclePage() {
   if (session === undefined || isLoading || !data) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+        <JivLogo className="h-24 w-24 object-contain opacity-50" />
       </div>
     );
   }

@@ -7,6 +7,7 @@ import { ArrowLeft, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome } from "@/lib/jiv";
+import { JivLogo } from "@/components/jiv-logo";
 
 type Message = {
   id: string;
@@ -58,7 +59,7 @@ function ChatRoute() {
   if (session === undefined || !data?.pair) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+        <JivLogo className="h-24 w-24 object-contain opacity-50" />
       </div>
     );
   }
@@ -156,7 +157,7 @@ function Chat({
 
   return (
     <div className="flex min-h-screen flex-col paper-grain bg-paper text-ink text-sm">
-      <div className="mx-auto flex w-full max-w-md grow flex-col">
+      <div className="mx-auto flex w-full max-w-3xl grow flex-col">
         <header className="flex items-center justify-between px-5 pb-4 pt-6">
           <Link
             to="/"

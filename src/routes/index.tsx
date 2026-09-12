@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { JivLogo } from "@/components/jiv-logo";
 import partnerFallback from "@/assets/partner-portrait.jpg";
 
 export const Route = createFileRoute("/")({
@@ -53,7 +54,7 @@ function Index() {
   if (session === undefined || isLoading || !data || !data.pair) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+        <JivLogo className="h-24 w-24 object-contain opacity-50" />
       </div>
     );
   }
@@ -152,7 +153,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
         {/* Header */}
         <header className="flex items-end justify-between px-5 pb-5 pt-6">
           <div className="rise">
-            <p className="font-display text-2xl italic leading-none">Jiv</p>
+            <JivLogo className="h-10 w-10 text-ink" />
             <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
               just two of us
             </p>

@@ -6,6 +6,7 @@ import { ArrowLeft, Camera, HeartCrack, LogOut, ShieldAlert } from "lucide-react
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { deleteMyAccount } from "@/lib/account.functions";
+import { JivLogo } from "@/components/jiv-logo";
 import partnerFallback from "@/assets/partner-portrait.jpg";
 
 export const Route = createFileRoute("/profile")({
@@ -156,7 +157,7 @@ function ProfilePage() {
   if (session === undefined || isLoading || !profile) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+        <JivLogo className="h-24 w-24 object-contain opacity-50" />
       </div>
     );
   }

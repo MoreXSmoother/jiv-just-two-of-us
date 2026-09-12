@@ -7,6 +7,7 @@ import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, todayUtc } from "@/lib/jiv";
+import { JivLogo } from "@/components/jiv-logo";
 
 type UsDate = {
   id: string;
@@ -61,7 +62,7 @@ function UsRoute() {
   if (session === undefined || !data?.pair) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <p className="font-display text-2xl italic text-ink-soft">Jiv</p>
+        <JivLogo className="h-24 w-24 object-contain opacity-50" />
       </div>
     );
   }
