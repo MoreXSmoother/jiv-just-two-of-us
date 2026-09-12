@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
+import { JivLogo } from "@/components/jiv-logo";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -135,7 +136,7 @@ function AuthPage() {
     <div className="min-h-screen paper-grain bg-paper text-ink flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="text-center rise">
-          <p className="font-display italic text-4xl leading-none">Jiv</p>
+          <JivLogo className="mx-auto h-16 w-16 text-ink" />
           <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft mt-2">
             just two of us
           </p>
