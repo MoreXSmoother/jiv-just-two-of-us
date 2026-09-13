@@ -466,6 +466,9 @@ function Chat({
               {filteredMessages.map((m, i) => {
                 const prev = filteredMessages[i - 1];
                 const mine = m.sender_id === userId;
+                const next = filteredMessages[i + 1];
+                const grouped = next?.sender_id === m.sender_id &&
+                  isSameDay(new Date(next.created_at), new Date(m.created_at));
                 const showDate =
                   !prev || !isSameDay(new Date(prev.created_at), new Date(m.created_at));
                 const rr = reactions.filter((r) => r.message_id === m.id);
@@ -488,7 +491,7 @@ function Chat({
                           </div>
                         )}
                         <div
-                          className={`rounded-[22px] px-4 py-2.5 ring-1 ring-cream/50 ${mine ? "bg-rose/45" : "bg-sage/35"}`}
+                          className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${mine ? "bg-rose/45" : "bg-sage/35"}`}
                         >
                           {m.deleted_at ? (
                             <p className="italic text-ink-soft">This message was deleted.</p>
@@ -527,7 +530,7 @@ function Chat({
                             ))}
                           </div>
                         )}
-                        <div className="mt-0.5 flex items-center gap-0.5">
+                        {!grouped && <div className="mt-0.5 flex items-center gap-0.5">
                           <button
                             onClick={() => setReplying(m)}
                             className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
@@ -548,7 +551,7 @@ function Chat({
                               <MoreHorizontal className="size-3" />
                             </button>
                           )}
-                        </div>
+                        </div>}
                         {picker === m.id && (
                           <div className="absolute z-20 mt-1 flex gap-1 rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line">
                             {emojis.map((e) => (
