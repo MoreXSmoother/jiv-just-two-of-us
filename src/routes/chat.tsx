@@ -127,9 +127,6 @@ function Chat({
     },
     // Realtime is the primary path. This lightweight DB sync is a hard fallback
     // so chat never depends on a browser/WebSocket Realtime subscription being healthy.
-    refetchInterval: 1500,
-    refetchIntervalInBackground: true,
-    refetchOnWindowFocus: true,
   });
   const { data: reactions = [] } = useQuery({
     queryKey: reactionsKey,
@@ -206,6 +203,13 @@ function Chat({
           setTyping(payload.typing);
           window.setTimeout(() => setTyping(false), 1800);
         }
+      })
+      .on("broadcast", { event: "reaction_changed" }, ({ payload }) => {
+        const reaction = payload.reaction as Reaction | undefined;
+        if (!reaction?.id || !reaction.message_id) return;
+        qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
+          current.some((r) => r.id === reaction.id) ? current : [...current, reaction],
+        );
       })
       .on("broadcast", { event: "message_created" }, ({ payload }) => {
         const incoming = payload.message as Message | undefined;
