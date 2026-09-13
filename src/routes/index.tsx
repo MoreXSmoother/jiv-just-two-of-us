@@ -9,7 +9,7 @@ import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { JivLogo } from "@/components/jiv-logo";
-import partnerFallback from "@/assets/partner-portrait.jpg";
+import { DefaultAvatar } from "@/components/default-avatar";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -325,13 +325,14 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             {partner ? (
               <div className="mt-4 flex items-center gap-3 rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/50">
                 <img
-                  src={partner.avatar_url ?? partnerFallback}
+                  src={partner.avatar_url ?? undefined}
                   alt={partner.display_name}
                   width={512}
                   height={512}
                   loading="lazy"
-                  className="size-11 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5"
+                  className={`size-11 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5 ${partner.avatar_url ? "" : "hidden"}`}
                 />
+                {!partner.avatar_url && <div className="size-11 shrink-0 overflow-hidden rounded-full"><DefaultAvatar gender={partner.gender} /></div>}
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
                     {partner.display_name} · today
