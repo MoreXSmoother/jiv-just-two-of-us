@@ -117,6 +117,11 @@ function Chat({
     "online" | "typing" | "seen" | "message" | "sleeping"
   >("sleeping");
   const dollMomentTimer = useRef<number | undefined>(undefined);
+  const partnerOnlineRef = useRef(false);
+  const typingRef = useRef(false);
+  const partnerOfflineTimer = useRef<number | undefined>(undefined);
+  const typingStopTimer = useRef<number | undefined>(undefined);
+  const lastTypingSignalAt = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const pendingReadBroadcast = useRef<string[]>([]);
@@ -175,7 +180,12 @@ function Chat({
     let disposed = false;
     let reconnectTimer: number | undefined;
     let fallbackTimer: number | undefined;
+    let activityHeartbeatTimer: number | undefined;
     let activeChannel: RealtimeChannel | null = null;
+    const announceActivity = async (isTyping = false) => {
+      const { error } = await supabase.rpc("broadcast_chat_activity", { _typing: isTyping });
+      if (error) console.warn("Jiv doll activity heartbeat failed", error.message);
+    };
     const setup = async () => {
       const {
         data: { session },
@@ -235,35 +245,82 @@ function Chat({
             string,
             Array<{ userId?: string; online?: boolean; dollId?: number; gender?: string | null }>
           >;
-          const partner = Object.entries(state).find(([key]) => key !== userId)?.[1]?.[0];
+          const partner = Object.values(state)
+            .flat()
+            .find((presence) => presence.userId && presence.userId !== userId);
           const isOnline = !!partner;
+          partnerOnlineRef.current = isOnline;
           setOnline(isOnline);
           if (partner?.dollId) setPartnerDoll(partner.dollId);
           if (partner?.gender) setPartnerGenderLive(partner.gender);
-          if (isOnline) setDollMoment("online");
-          else setDollMoment("sleeping");
+          if (!typingRef.current) setDollMoment(isOnline ? "online" : "sleeping");
         })
-        .on("presence", { event: "join" }, ({ key }) => {
-          if (key !== userId) {
+        .on("presence", { event: "join" }, ({ newPresences }) => {
+          const partnerJoined = newPresences?.some((presence) => {
+            const id = (presence as { userId?: string }).userId;
+            return !!id && id !== userId;
+          });
+          if (partnerJoined) {
+            partnerOnlineRef.current = true;
             setOnline(true);
-            setDollMoment("online");
+            if (!typingRef.current) setDollMoment("online");
           }
         })
-        .on("presence", { event: "leave" }, ({ key }) => {
-          if (key !== userId) {
-            setOnline(false);
-            setDollMoment("sleeping");
+        .on("presence", { event: "leave" }, ({ leftPresences }) => {
+          const partnerLeft = leftPresences?.some((presence) => {
+            const id = (presence as { userId?: string }).userId;
+            return !!id && id !== userId;
+          });
+          if (partnerLeft) {
+            const state = ch.presenceState() as Record<
+              string,
+              Array<{ userId?: string; online?: boolean; dollId?: number; gender?: string | null }>
+            >;
+            const partnerStillPresent = Object.values(state)
+              .flat()
+              .some((presence) => presence.userId && presence.userId !== userId);
+            partnerOnlineRef.current = partnerStillPresent;
+            setOnline(partnerStillPresent);
+            if (!partnerStillPresent) {
+              typingRef.current = false;
+              setTyping(false);
+              setDollMoment("sleeping");
+            }
           }
         })
         .on("broadcast", { event: "typing" }, ({ payload }) => {
           if (payload.userId !== userId) {
+            partnerOnlineRef.current = true;
+            setOnline(true);
+            typingRef.current = !!payload.typing;
             setTyping(!!payload.typing);
             setDollMoment(payload.typing ? "typing" : "online");
-            window.setTimeout(() => {
+            if (partnerOfflineTimer.current) window.clearTimeout(partnerOfflineTimer.current);
+            partnerOfflineTimer.current = window.setTimeout(() => {
+              typingRef.current = false;
               setTyping(false);
-              setDollMoment((current) => (current === "typing" ? "online" : current));
-            }, 1800);
+              partnerOnlineRef.current = false;
+              setOnline(false);
+              setDollMoment("sleeping");
+            }, 22000);
           }
+        })
+        .on("broadcast", { event: "activity" }, ({ payload }) => {
+          if (payload.userId === userId) return;
+          partnerOnlineRef.current = true;
+          setOnline(true);
+          const isTyping = !!payload.typing;
+          typingRef.current = isTyping;
+          setTyping(isTyping);
+          setDollMoment(isTyping ? "typing" : "online");
+          if (partnerOfflineTimer.current) window.clearTimeout(partnerOfflineTimer.current);
+          partnerOfflineTimer.current = window.setTimeout(() => {
+            typingRef.current = false;
+            setTyping(false);
+            partnerOnlineRef.current = false;
+            setOnline(false);
+            setDollMoment("sleeping");
+          }, 22000);
         })
         .on("broadcast", { event: "doll_changed" }, ({ payload }) => {
           if (payload.userId !== userId) {
@@ -272,7 +329,7 @@ function Chat({
             setDollMoment("message");
             if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
             dollMomentTimer.current = window.setTimeout(
-              () => setDollMoment(online ? "online" : "sleeping"),
+              () => setDollMoment(partnerOnlineRef.current ? "online" : "sleeping"),
               1200,
             );
           }
@@ -303,10 +360,20 @@ function Chat({
               : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
           );
           if (incoming.sender_id !== userId) {
+            partnerOnlineRef.current = true;
+            setOnline(true);
             setDollMoment("message");
+            if (partnerOfflineTimer.current) window.clearTimeout(partnerOfflineTimer.current);
+            partnerOfflineTimer.current = window.setTimeout(() => {
+              typingRef.current = false;
+              setTyping(false);
+              partnerOnlineRef.current = false;
+              setOnline(false);
+              setDollMoment("sleeping");
+            }, 22000);
             if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
             dollMomentTimer.current = window.setTimeout(
-              () => setDollMoment(online ? "online" : "sleeping"),
+              () => setDollMoment(partnerOnlineRef.current ? "online" : "sleeping"),
               1200,
             );
           }
@@ -316,7 +383,7 @@ function Chat({
           setDollMoment("seen");
           if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
           dollMomentTimer.current = window.setTimeout(
-            () => setDollMoment(online ? "online" : "sleeping"),
+            () => setDollMoment(partnerOnlineRef.current ? "online" : "sleeping"),
             1400,
           );
           const readAt = payload.readAt ?? new Date().toISOString();
@@ -348,6 +415,11 @@ function Chat({
               dollId: myProfile?.doll_id ?? 1,
               gender: myProfile?.gender ?? null,
             });
+            await announceActivity(false);
+            if (activityHeartbeatTimer) window.clearInterval(activityHeartbeatTimer);
+            activityHeartbeatTimer = window.setInterval(() => {
+              if (document.visibilityState === "visible") void announceActivity(typingRef.current);
+            }, 8000);
             const pending = [...pendingReadBroadcast.current];
             pendingReadBroadcast.current = [];
             if (pending.length) {
@@ -379,7 +451,10 @@ function Chat({
       disposed = true;
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       if (fallbackTimer) window.clearInterval(fallbackTimer);
+      if (activityHeartbeatTimer) window.clearInterval(activityHeartbeatTimer);
       if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
+      if (partnerOfflineTimer.current) window.clearTimeout(partnerOfflineTimer.current);
+      if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
       chatChannel.current = null;
       if (activeChannel) void supabase.removeChannel(activeChannel);
     };
@@ -465,6 +540,8 @@ function Chat({
     onSuccess: (message) => {
       setDraft("");
       setReplying(null);
+      if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
+      void supabase.rpc("broadcast_chat_activity", { _typing: false });
       qc.setQueryData<Message[]>(key, (current = []) =>
         current.some((m) => m.id === message.id)
           ? current
@@ -491,6 +568,8 @@ function Chat({
     onSuccess: () => {
       setEditing(null);
       setDraft("");
+      if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
+      void supabase.rpc("broadcast_chat_activity", { _typing: false });
       qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -631,11 +710,29 @@ function Chat({
   };
   const broadcastTyping = (value: string) => {
     setDraft(value);
+    const isTyping = value.trim().length > 0;
     void chatChannel.current?.send({
       type: "broadcast",
       event: "typing",
-      payload: { userId, typing: !!value },
+      payload: { userId, typing: isTyping },
     });
+
+    const now = Date.now();
+    if (!isTyping || now - lastTypingSignalAt.current >= 700) {
+      lastTypingSignalAt.current = now;
+      void supabase.rpc("broadcast_chat_activity", { _typing: isTyping });
+    }
+    if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
+    if (isTyping) {
+      typingStopTimer.current = window.setTimeout(() => {
+        void chatChannel.current?.send({
+          type: "broadcast",
+          event: "typing",
+          payload: { userId, typing: false },
+        });
+        void supabase.rpc("broadcast_chat_activity", { _typing: false });
+      }, 1400);
+    }
   };
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
   const filteredMessages = search.trim()
