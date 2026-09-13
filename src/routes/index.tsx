@@ -3,7 +3,25 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { Bell, CalendarDays, Copy, Droplet, Feather, Heart, ImagePlus, LineChart, Mail, MessageCircle, LogOut, Pencil, Plus, Sparkles, Trash2, UserRound, X } from "lucide-react";
+import {
+  Bell,
+  CalendarDays,
+  Copy,
+  Droplet,
+  Feather,
+  Heart,
+  ImagePlus,
+  LineChart,
+  Mail,
+  MessageCircle,
+  LogOut,
+  Pencil,
+  Plus,
+  Sparkles,
+  Trash2,
+  UserRound,
+  X,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome, MOOD_OPTIONS, todayUtc, type HomeData } from "@/lib/jiv";
@@ -23,7 +41,8 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Jiv — Just Two of Us" },
       {
         property: "og:description",
-        content: "Your private space for two: love notes, shared memories, mood check-ins, and a countdown to the next date.",
+        content:
+          "Your private space for two: love notes, shared memories, mood check-ins, and a countdown to the next date.",
       },
     ],
   }),
@@ -218,7 +237,9 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             </p>
             {together !== null && (
               <>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">together</p>
+                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
+                  together
+                </p>
                 <p className="mt-0.5 font-display text-3xl font-semibold leading-none">
                   {together}{" "}
                   <span className="text-base font-medium italic text-ink-soft">days</span>
@@ -243,7 +264,9 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                 }}
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-cream/70 py-3 ring-1 ring-line transition-colors hover:bg-cream"
               >
-                <span className="font-mono text-sm uppercase tracking-[0.35em]">{pair.invite_code}</span>
+                <span className="font-mono text-sm uppercase tracking-[0.35em]">
+                  {pair.invite_code}
+                </span>
                 <Copy className="size-4 text-ink-soft" />
               </button>
             </div>
@@ -332,7 +355,11 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
                   loading="lazy"
                   className={`size-11 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5 ${partner.avatar_url ? "" : "hidden"}`}
                 />
-                {!partner.avatar_url && <div className="size-11 shrink-0 overflow-hidden rounded-full"><DefaultAvatar gender={partner.gender} /></div>}
+                {!partner.avatar_url && (
+                  <div className="size-11 shrink-0 overflow-hidden rounded-full">
+                    <DefaultAvatar gender={partner.gender} />
+                  </div>
+                )}
                 <div>
                   <p className="font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
                     {partner.display_name} · today
@@ -377,7 +404,10 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
         {/* Memories */}
         <section className="rise mt-6 px-4 [animation-delay:320ms]">
           <div className="flex items-center justify-between">
-            <Link to="/memories" className="font-display text-xl italic transition-colors hover:text-terra">
+            <Link
+              to="/memories"
+              className="font-display text-xl italic transition-colors hover:text-terra"
+            >
               Memories
             </Link>
             <div className="flex items-center gap-2">
@@ -408,7 +438,9 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             {memories.map((m) => (
               <div key={m.id} className="flex items-start gap-3">
                 <div className="w-16 shrink-0 pt-2">
-                  <p className="font-mono text-[10px] text-ink-soft">{format(new Date(m.happened_on + "T00:00:00"), "MMM")}</p>
+                  <p className="font-mono text-[10px] text-ink-soft">
+                    {format(new Date(m.happened_on + "T00:00:00"), "MMM")}
+                  </p>
                   <p className="font-display text-lg font-semibold leading-none">
                     {format(new Date(m.happened_on + "T00:00:00"), "d")}
                   </p>
@@ -497,12 +529,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
         </footer>
       </div>
 
-      <NextDateDialog
-        open={dateOpen}
-        onOpenChange={setDateOpen}
-        pair={pair}
-        onSaved={invalidate}
-      />
+      <NextDateDialog open={dateOpen} onOpenChange={setDateOpen} pair={pair} onSaved={invalidate} />
       <MemoryDialog
         open={memoryOpen}
         onOpenChange={setMemoryOpen}
@@ -570,9 +597,24 @@ function NextDateDialog({
           <DialogTitle className="font-display text-xl italic">The next date</DialogTitle>
         </DialogHeader>
         <form onSubmit={save} className="space-y-3">
-          <input className={inputCls} type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-          <input className={inputCls} placeholder="supper at our table" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input className={inputCls} placeholder="a small note — who's driving?" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className={inputCls}
+            type="datetime-local"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            placeholder="supper at our table"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            placeholder="a small note — who's driving?"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           <button
             type="submit"
             disabled={busy}
@@ -680,7 +722,11 @@ function MemoryDialog({
           >
             {preview ? (
               <>
-                <img src={preview} alt="Chosen memory" className="absolute inset-0 h-full w-full object-cover" />
+                <img
+                  src={preview}
+                  alt="Chosen memory"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
                 <span className="absolute right-2 top-2 rounded-full bg-paper/80 p-1.5">
                   <X className="size-3.5 text-ink" />
                 </span>
@@ -688,7 +734,9 @@ function MemoryDialog({
             ) : (
               <span className="flex flex-col items-center gap-2 text-ink-soft">
                 <ImagePlus className="size-6" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em]">add a photo</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em]">
+                  add a photo
+                </span>
               </span>
             )}
           </button>
@@ -699,9 +747,24 @@ function MemoryDialog({
             className="hidden"
             onChange={(e) => pick(e.target.files?.[0])}
           />
-          <input className={inputCls} placeholder="first coffee run, 6:12 am" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <input className={inputCls} placeholder="a small caption" value={caption} onChange={(e) => setCaption(e.target.value)} />
-          <input className={inputCls} type="date" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <input
+            className={inputCls}
+            placeholder="first coffee run, 6:12 am"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            placeholder="a small caption"
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+          />
+          <input
+            className={inputCls}
+            type="date"
+            value={when}
+            onChange={(e) => setWhen(e.target.value)}
+          />
           <button
             type="submit"
             disabled={busy}

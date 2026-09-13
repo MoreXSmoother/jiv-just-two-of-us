@@ -61,8 +61,14 @@ CREATE INDEX IF NOT EXISTS message_reactions_message_idx ON public.message_react
 CREATE INDEX IF NOT EXISTS message_reads_message_idx ON public.message_reads (message_id);
 ALTER TABLE public.message_reactions REPLICA IDENTITY FULL;
 ALTER TABLE public.message_reads REPLICA IDENTITY FULL;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.message_reactions;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.message_reads;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename='message_reactions') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.message_reactions;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname='supabase_realtime' AND schemaname='public' AND tablename='message_reads') THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.message_reads;
+  END IF;
+END $$;
 
 INSERT INTO storage.buckets (id, name, public)
 VALUES ('chat-media', 'chat-media', false)
