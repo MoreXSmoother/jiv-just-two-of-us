@@ -125,6 +125,11 @@ function Chat({
       if (error) throw error;
       return data as Message[];
     },
+    // Realtime is the primary path. This lightweight DB sync is a hard fallback
+    // so chat never depends on a browser/WebSocket Realtime subscription being healthy.
+    refetchInterval: 1500,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
   const { data: reactions = [] } = useQuery({
     queryKey: reactionsKey,
