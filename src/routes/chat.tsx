@@ -162,8 +162,26 @@ function Chat({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
-        () => {
-          qc.invalidateQueries({ queryKey: key });
+        (payload) => {
+          const incoming = payload.new as Message | null;
+          const old = payload.old as Partial<Message> | null;
+          if (payload.eventType === "INSERT" && incoming?.id) {
+            qc.setQueryData<Message[]>(key, (current = []) =>
+              current.some((m) => m.id === incoming.id)
+                ? current
+                : [...current, incoming].sort((a, b) =>
+                    a.created_at.localeCompare(b.created_at),
+                  ),
+            );
+          } else if (payload.eventType === "UPDATE" && incoming?.id) {
+            qc.setQueryData<Message[]>(key, (current = []) =>
+              current.map((m) => (m.id === incoming.id ? { ...m, ...incoming } : m)),
+            );
+          } else if (payload.eventType === "DELETE" && old?.id) {
+            qc.setQueryData<Message[]>(key, (current = []) =>
+              current.filter((m) => m.id !== old.id),
+            );
+          }
           qc.invalidateQueries({ queryKey: reactionsKey });
           qc.invalidateQueries({ queryKey: readsKey });
         },
@@ -183,6 +201,23 @@ function Chat({
           setTyping(payload.typing);
           window.setTimeout(() => setTyping(false), 1800);
         }
+      })
+      .on("broadcast", { event: "message_created" }, async ({ payload }) => {
+        if (!payload.messageId) return;
+        const { data: incoming } = await supabase
+          .from("messages")
+          .select("*")
+          .eq("id", payload.messageId)
+          .eq("pair_id", pairId)
+          .maybeSingle();
+        if (!incoming) return;
+        qc.setQueryData<Message[]>(key, (current = []) =>
+          current.some((m) => m.id === incoming.id)
+            ? current
+            : [...current, incoming as Message].sort((a, b) =>
+                a.created_at.localeCompare(b.created_at),
+              ),
+        );
       })
       .on("broadcast", { event: "message_read" }, ({ payload }) => {
         if (payload.userId === userId || !Array.isArray(payload.messageIds)) return;
@@ -299,10 +334,21 @@ function Chat({
           if (error) throw error;
           return data;
         }),
-    onSuccess: () => {
+    onSuccess: (message) => {
       setDraft("");
       setReplying(null);
-      qc.invalidateQueries({ queryKey: key });
+      qc.setQueryData<Message[]>(key, (current = []) =>
+        current.some((m) => m.id === message.id)
+          ? current
+          : [...current, message as Message].sort((a, b) =>
+              a.created_at.localeCompare(b.created_at),
+            ),
+      );
+      void chatChannel.current?.send({
+        type: "broadcast",
+        event: "message_created",
+        payload: { messageId: message.id },
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -538,7 +584,7 @@ function Chat({
                         {format(new Date(m.created_at), "EEEE, MMMM d")}
                       </p>
                     )}
-                    <div className={`flex ${mine ? "justify-end" : "justify-start"} py-0.5`}>
+                    <div className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "py-px" : "py-0.5"}`}>
                       <div className="relative max-w-[82%]">
                         {quoted && (
                           <div className="mb-1 rounded-xl bg-cream/55 px-3 py-2 text-xs ring-1 ring-line">
@@ -547,7 +593,7 @@ function Chat({
                           </div>
                         )}
                         <div
-                          className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${mine ? "bg-rose/45" : "bg-sage/35"}`}
+                          className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${grouped ? "mb-0" : ""} ${mine ? "bg-rose/45" : "bg-sage/35"}`}
                         >
                           {m.deleted_at ? (
                             <p className="italic text-ink-soft">This message was deleted.</p>
@@ -609,7 +655,9 @@ function Chat({
                           )}
                         </div>}
                         {picker === m.id && (
-                          <div className={`absolute z-20 mt-1 flex max-w-[calc(100vw-2rem)] gap-1 rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line ${mine ? "right-0" : "left-0"}`}>
+                          <div
+                            className={`absolute z-20 mt-1 flex w-max max-w-[calc(100vw-2rem)] gap-1 overflow-x-auto rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${mine ? "right-0" : "left-0"}`}
+                          >
                             {emojis.map((e) => (
                               <button
                                 key={e}
