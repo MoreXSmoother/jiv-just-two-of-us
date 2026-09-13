@@ -462,7 +462,7 @@ function Chat({
               <p className="mt-2 font-display text-lg italic">Try another word or phrase.</p>
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="flex flex-col gap-0.5">
               {filteredMessages.map((m, i) => {
                 const prev = filteredMessages[i - 1];
                 const mine = m.sender_id === userId;
@@ -475,11 +475,11 @@ function Chat({
                 return (
                   <div key={m.id}>
                     {showDate && (
-                      <p className={`${mono} my-2.5 text-center`}>
+                      <p className={`${mono} my-2 text-center`}>
                         {format(new Date(m.created_at), "EEEE, MMMM d")}
                       </p>
                     )}
-                    <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                    <div className={`flex ${mine ? "justify-end" : "justify-start"} py-0.5`}>
                       <div className="relative max-w-[82%]">
                         {quoted && (
                           <div className="mb-1 rounded-xl bg-cream/55 px-3 py-2 text-xs ring-1 ring-line">
