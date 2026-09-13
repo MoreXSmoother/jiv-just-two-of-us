@@ -776,6 +776,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      broadcast_chat_activity: { Args: { _typing?: boolean }; Returns: undefined };
       create_pair: { Args: { _together_since?: string }; Returns: string };
       current_pair_id: { Args: never; Returns: string };
       deliver_due_letters: { Args: never; Returns: undefined };
