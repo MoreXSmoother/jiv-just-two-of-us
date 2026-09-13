@@ -87,20 +87,44 @@
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
-  html, body, #root { width: 100%; min-width: 0; overflow-x: hidden; }
-  button, a, input, textarea, select { touch-action: manipulation; }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
+  }
 }
 
 @keyframes rise {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @utility rise {
@@ -109,19 +133,28 @@
 
 @utility card-tint {
   backdrop-filter: blur(12px);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cream) 45%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--cream) 45%, transparent);
 }
 
 @utility paper-grain {
   position: relative;
+
   &::before {
     content: "";
     position: fixed;
     inset: 0;
     pointer-events: none;
     opacity: 0.35;
-    background-image: radial-gradient(color-mix(in oklab, var(--ink) 4%, transparent) 1px, transparent 1px),
-      radial-gradient(color-mix(in oklab, var(--ink) 3%, transparent) 1px, transparent 1px);
+    background-image:
+      radial-gradient(
+        color-mix(in oklab, var(--ink) 4%, transparent) 1px,
+        transparent 1px
+      ),
+      radial-gradient(
+        color-mix(in oklab, var(--ink) 3%, transparent) 1px,
+        transparent 1px
+      );
     background-size: 22px 22px, 34px 34px;
     background-position: 0 0, 11px 17px;
   }
@@ -129,22 +162,44 @@
 
 /* Restore Jiv V6 splash motion. */
 @keyframes jiv-fade-in {
-  from { opacity: 0; transform: scale(0.92); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes jiv-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
 }
 
 @keyframes jiv-dot-pulse {
-  0%, 100% { opacity: 0.25; transform: scale(0.8); }
-  50% { opacity: 0.7; transform: scale(1); }
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+
+  50% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
 }
 
 @utility jiv-splash-logo {
-  animation: jiv-fade-in 0.7s cubic-bezier(0.32, 0.72, 0, 1) both,
+  animation:
+    jiv-fade-in 0.7s cubic-bezier(0.32, 0.72, 0, 1) both,
     jiv-float 2.4s ease-in-out 0.7s infinite;
 }
 
@@ -157,19 +212,33 @@
 }
 
 @media (min-width: 768px) {
-  .max-w-3xl { max-width: 48rem; }
+  .max-w-3xl {
+    max-width: 48rem;
+  }
 }
+
 @media (min-width: 1024px) {
-  .max-w-3xl { max-width: 60rem; }
+  .max-w-3xl {
+    max-width: 60rem;
+  }
 }
+
 @media (min-width: 1280px) {
-  .max-w-3xl { max-width: 72rem; }
+  .max-w-3xl {
+    max-width: 72rem;
+  }
 }
+
 @media (min-width: 1536px) {
-  .max-w-3xl { max-width: 76rem; }
+  .max-w-3xl {
+    max-width: 76rem;
+  }
 }
+
 @media (max-width: 480px) {
-  .max-w-3xl { max-width: 100%; }
+  .max-w-3xl {
+    max-width: 100%;
+  }
 }
 
 /* Keep the journal navigation together on tablet/portrait widths.
@@ -184,6 +253,9 @@
       "tagline meta"
       "nav nav";
     align-items: end;
+  }
+}
+
 /*
  * Responsive container widths for the Jiv journal.
  * Phones stay narrow and intimate; tablets and desktops get
@@ -191,37 +263,42 @@
  */
 @utility jiv-container {
   width: 100%;
-  max-width: 28rem; /* 448px — phones */
+  max-width: 28rem;
   margin-inline: auto;
   padding-inline: 1rem;
 }
+
 @media (min-width: 640px) {
   .jiv-container {
-    max-width: 36rem; /* 576px — large phones / small tablets portrait */
+    max-width: 36rem;
     padding-inline: 1.5rem;
   }
 }
+
 @media (min-width: 768px) {
   .jiv-container {
-    max-width: 42rem; /* 672px — tablets portrait */
+    max-width: 42rem;
     padding-inline: 2rem;
   }
 }
+
 @media (min-width: 1024px) {
   .jiv-container {
-    max-width: 52rem; /* 832px — tablets landscape */
+    max-width: 52rem;
     padding-inline: 2.5rem;
   }
 }
+
 @media (min-width: 1280px) {
   .jiv-container {
-    max-width: 60rem; /* 960px — laptops */
+    max-width: 60rem;
     padding-inline: 3rem;
   }
 }
+
 @media (min-width: 1536px) {
   .jiv-container {
-    max-width: 68rem; /* 1088px — desktops */
+    max-width: 68rem;
     padding-inline: 3rem;
   }
 }
@@ -273,6 +350,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jiv-splash-logo { animation: jiv-fade-in 0.3s ease both; }
-  .jiv-splash-dot { animation: none; }
+  .jiv-splash-logo {
+    animation: jiv-fade-in 0.3s ease both;
+  }
+
+  .jiv-splash-dot {
+    animation: none;
+  }
 }
