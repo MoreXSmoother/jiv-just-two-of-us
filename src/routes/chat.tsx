@@ -128,6 +128,8 @@ function Chat({
   const [search, setSearch] = useState("");
   const pendingReadBroadcast = useRef<string[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
+  const messagesViewport = useRef<HTMLDivElement>(null);
+  const shouldAutoScroll = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -184,10 +186,6 @@ function Chat({
     let fallbackTimer: number | undefined;
     let activityHeartbeatTimer: number | undefined;
     let activeChannel: RealtimeChannel | null = null;
-    const announceActivity = async (isTyping = false) => {
-      const { error } = await supabase.rpc("broadcast_chat_activity", { _typing: isTyping });
-      if (error) console.warn("Jiv doll activity heartbeat failed", error.message);
-    };
     const setup = async () => {
       const {
         data: { session },
@@ -318,11 +316,13 @@ function Chat({
           partnerOfflineTimer.current = window.setTimeout(() => {
             typingRef.current = false;
             setTyping(false);
-            if (!partnerOnlineRef.current) {
+            const stale = Date.now() - lastPartnerActivityAt.current >= 9000;
+            if (!partnerPresenceRef.current && stale) {
+              partnerOnlineRef.current = false;
               setOnline(false);
               setDollMoment("sleeping");
             }
-          }, 22000);
+          }, 10000);
         })
         .on("broadcast", { event: "doll_changed" }, ({ payload }) => {
           if (payload.userId !== userId) {
@@ -421,11 +421,25 @@ function Chat({
               dollId: myProfile?.doll_id ?? 1,
               gender: myProfile?.gender ?? null,
             });
+            const announceActivity = async (isTyping = false) => {
+              const result = await ch.send({
+                type: "broadcast",
+                event: "activity",
+                payload: { userId, typing: isTyping, activeAt: Date.now() },
+              });
+              if (result !== "ok") console.warn("Jiv doll activity broadcast failed", result);
+            };
             await announceActivity(false);
             if (activityHeartbeatTimer) window.clearInterval(activityHeartbeatTimer);
             activityHeartbeatTimer = window.setInterval(() => {
               if (document.visibilityState === "visible") void announceActivity(typingRef.current);
-            }, 5000);
+            }, 4000);
+            const onVisibilityChange = () => {
+              if (document.visibilityState === "visible") void announceActivity(typingRef.current);
+            };
+            document.addEventListener("visibilitychange", onVisibilityChange);
+            (ch as RealtimeChannel & { __jivCleanup?: () => void }).__jivCleanup = () =>
+              document.removeEventListener("visibilitychange", onVisibilityChange);
             const pending = [...pendingReadBroadcast.current];
             pendingReadBroadcast.current = [];
             if (pending.length) {
@@ -462,7 +476,10 @@ function Chat({
       if (partnerOfflineTimer.current) window.clearTimeout(partnerOfflineTimer.current);
       if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
       chatChannel.current = null;
-      if (activeChannel) void supabase.removeChannel(activeChannel);
+      if (activeChannel) {
+        (activeChannel as RealtimeChannel & { __jivCleanup?: () => void }).__jivCleanup?.();
+        void supabase.removeChannel(activeChannel);
+      }
     };
   }, [pairId, userId, qc]);
   useEffect(() => {
@@ -510,7 +527,10 @@ function Chat({
     };
   }, [messages, userId, qc]);
   useEffect(() => {
-    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    if (!shouldAutoScroll.current) return;
+    requestAnimationFrame(() =>
+      bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" }),
+    );
   }, [messages.length]);
   const send = useMutation({
     mutationFn: async ({
@@ -546,8 +566,13 @@ function Chat({
     onSuccess: (message) => {
       setDraft("");
       setReplying(null);
+      shouldAutoScroll.current = true;
       if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
-      void supabase.rpc("broadcast_chat_activity", { _typing: false });
+      void chatChannel.current?.send({
+        type: "broadcast",
+        event: "activity",
+        payload: { userId, typing: false, activeAt: Date.now() },
+      });
       qc.setQueryData<Message[]>(key, (current = []) =>
         current.some((m) => m.id === message.id)
           ? current
@@ -575,7 +600,11 @@ function Chat({
       setEditing(null);
       setDraft("");
       if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
-      void supabase.rpc("broadcast_chat_activity", { _typing: false });
+      void chatChannel.current?.send({
+        type: "broadcast",
+        event: "activity",
+        payload: { userId, typing: false, activeAt: Date.now() },
+      });
       qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -726,7 +755,11 @@ function Chat({
     const now = Date.now();
     if (!isTyping || now - lastTypingSignalAt.current >= 700) {
       lastTypingSignalAt.current = now;
-      void supabase.rpc("broadcast_chat_activity", { _typing: isTyping });
+      void chatChannel.current?.send({
+        type: "broadcast",
+        event: "activity",
+        payload: { userId, typing: isTyping, activeAt: Date.now() },
+      });
     }
     if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
     if (isTyping) {
@@ -736,8 +769,12 @@ function Chat({
           event: "typing",
           payload: { userId, typing: false },
         });
-        void supabase.rpc("broadcast_chat_activity", { _typing: false });
-      }, 1400);
+        void chatChannel.current?.send({
+          type: "broadcast",
+          event: "activity",
+          payload: { userId, typing: false, activeAt: Date.now() },
+        });
+      }, 1800);
     }
   };
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
@@ -747,17 +784,11 @@ function Chat({
       )
     : messages;
   return (
-    <div className="flex min-h-screen flex-col paper-grain bg-paper text-ink text-sm">
-      <div className="mx-auto flex w-full max-w-3xl grow flex-col">
-        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line/25 bg-paper/95 px-4 pb-3 pt-4 backdrop-blur-md sm:px-5 sm:pb-4 sm:pt-5">
-          <Link
-            to="/"
-            className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
-          >
-            <ArrowLeft className="size-3" /> home
-          </Link>
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="relative block shrink-0">
+    <div className="flex h-[100dvh] min-h-0 flex-col paper-grain bg-paper text-ink text-sm">
+      <div className="flex min-h-0 w-full grow flex-col">
+        <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
+          <div className="absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:left-4">
+            <div className="relative">
               <JivDoll
                 id={partnerDoll}
                 gender={partnerGenderLive as "male" | "female" | null}
@@ -769,26 +800,34 @@ function Chat({
                 aria-label={online ? "Online" : "Offline"}
               />
             </div>
-            <div className="min-w-0 text-right">
+          </div>
+          <div className="mx-auto flex min-w-0 items-center gap-3 pl-14 pr-12">
+            <Link
+              to="/"
+              className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
+            >
+              <ArrowLeft className="size-3" /> home
+            </Link>
+            <div className="min-w-0">
               <p className="truncate font-display text-lg italic leading-none sm:text-xl">
                 {partnerName}
               </p>
-              <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft sm:text-[10px] sm:tracking-[0.22em]">
+              <p className="mt-1.5 flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft sm:text-[10px] sm:tracking-[0.22em]">
                 <span
                   className={`size-1.5 shrink-0 rounded-full ${online ? "bg-terra" : "bg-line"}`}
                 />
                 {typing ? "typing…" : online ? "active now" : "sleeping"}
               </p>
             </div>
-            <button
-              type="button"
-              aria-label="Search conversation"
-              onClick={() => setSearchOpen((v) => !v)}
-              className={`shrink-0 rounded-full p-2 ring-1 ring-cream/60 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
-            >
-              <Search className="size-3.5 text-ink-soft" />
-            </button>
           </div>
+          <button
+            type="button"
+            aria-label="Search conversation"
+            onClick={() => setSearchOpen((v) => !v)}
+            className={`absolute right-3 top-1/2 shrink-0 -translate-y-1/2 rounded-full p-2 ring-1 ring-cream/60 sm:right-4 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
+          >
+            <Search className="size-3.5 text-ink-soft" />
+          </button>
         </header>
         {searchOpen && (
           <div className="px-4 pb-2">
@@ -808,7 +847,14 @@ function Chat({
             </div>
           </div>
         )}
-        <div className="grow px-4 pb-4">
+        <main
+          ref={messagesViewport}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            shouldAutoScroll.current = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-2"
+        >
           {isLoading ? (
             <p className="mt-10 text-center font-display text-lg italic text-ink-soft">
               Opening your conversation…
@@ -966,8 +1012,8 @@ function Chat({
             </div>
           )}
           <div ref={bottom} />
-        </div>
-        <div className="sticky bottom-0 bg-paper/90 px-4 pb-5 pt-3 backdrop-blur-[2px]">
+        </main>
+        <div className="z-30 shrink-0 border-t border-line/20 bg-paper/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md">
           {replying && (
             <div className="mb-2 flex items-center justify-between rounded-2xl bg-cream/65 px-3 py-2 ring-1 ring-line">
               <div className="min-w-0">
@@ -1016,6 +1062,12 @@ function Chat({
             <input
               value={draft}
               onChange={(e) => broadcastTyping(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
               placeholder={recording ? "Recording voice…" : "Write something to them…"}
               disabled={recording}
               className="grow rounded-2xl bg-cream/60 px-4 py-3 font-display text-base italic outline-none ring-1 ring-cream/50 placeholder:text-ink-soft focus:bg-cream/80"
