@@ -121,7 +121,7 @@ function Timeline({
 
   return (
     <div className="paper-grain min-h-screen bg-paper text-ink">
-      <div className="jiv-container pb-20">
+      <div className="mx-auto w-full max-w-3xl pb-20">
         <header className="rise flex items-center justify-between px-5 pt-8">
           <Link to="/" className="flex items-center gap-1.5 text-ink-soft transition-colors hover:text-terra">
             <ArrowLeft className="size-4" />

@@ -149,7 +149,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
-      <div className="jiv-container">
+      <div className="mx-auto w-full max-w-3xl">
         {/* Header */}
         <header className="flex items-end justify-between px-5 pb-5 pt-6">
           <div className="rise">

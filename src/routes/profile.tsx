@@ -164,7 +164,7 @@ function ProfilePage() {
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
-      <div className="jiv-container px-4 pb-16 pt-6">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-6">
         <header className="rise flex items-center justify-between">
           <Link
             to="/"

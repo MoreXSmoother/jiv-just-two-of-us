@@ -205,7 +205,7 @@ function Insights({
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
-      <div className="jiv-container px-5 pb-16 pt-6">
+      <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-6">
         <header className="rise flex items-center justify-between">
           <Link to="/" className={`inline-flex items-center gap-1.5 ${mono}`}>
             <ArrowLeft className="size-3" /> home
