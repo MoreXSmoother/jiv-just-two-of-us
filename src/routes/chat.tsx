@@ -202,21 +202,13 @@ function Chat({
           window.setTimeout(() => setTyping(false), 1800);
         }
       })
-      .on("broadcast", { event: "message_created" }, async ({ payload }) => {
-        if (!payload.messageId) return;
-        const { data: incoming } = await supabase
-          .from("messages")
-          .select("*")
-          .eq("id", payload.messageId)
-          .eq("pair_id", pairId)
-          .maybeSingle();
-        if (!incoming) return;
+      .on("broadcast", { event: "message_created" }, ({ payload }) => {
+        const incoming = payload.message as Message | undefined;
+        if (!incoming?.id || incoming.pair_id !== pairId) return;
         qc.setQueryData<Message[]>(key, (current = []) =>
           current.some((m) => m.id === incoming.id)
             ? current
-            : [...current, incoming as Message].sort((a, b) =>
-                a.created_at.localeCompare(b.created_at),
-              ),
+            : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
         );
       })
       .on("broadcast", { event: "message_read" }, ({ payload }) => {
@@ -347,7 +339,7 @@ function Chat({
       void chatChannel.current?.send({
         type: "broadcast",
         event: "message_created",
-        payload: { messageId: message.id },
+        payload: { message: message as Message },
       });
     },
     onError: (e: Error) => toast.error(e.message),
