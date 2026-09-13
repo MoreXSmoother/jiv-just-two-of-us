@@ -54,7 +54,40 @@ $$;
 REVOKE ALL ON FUNCTION public.join_pair_by_code(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.join_pair_by_code(text) TO authenticated;
 
-COMMIT;
+-- Block direct reassignment of a profile to an arbitrary pair.
+CREATE OR REPLACE FUNCTION public.enforce_pair_capacity()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NEW.pair_id IS NOT DISTINCT FROM OLD.pair_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.pair_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF current_setting('jiv.allow_pair_change', true) IS DISTINCT FROM 'on' THEN
+    RAISE EXCEPTION 'Pair membership can only be changed through the pairing flow.';
+  END IF;
+
+  IF (SELECT count(*) FROM public.profiles WHERE pair_id = NEW.pair_id) >= 2 THEN
+    RAISE EXCEPTION 'This space already has two people in it.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_pair_capacity ON public.profiles;
+CREATE TRIGGER trg_profiles_pair_capacity
+BEFORE UPDATE OF pair_id ON public.profiles
+FOR EACH ROW EXECUTE FUNCTION public.enforce_pair_capacity();
+
+REVOKE ALL ON FUNCTION public.enforce_pair_capacity() FROM PUBLIC, anon, authenticated;
 
 -- Prevent authenticated users from moving their mood row into another pair.
 DROP POLICY IF EXISTS "update own moods" ON public.moods;
