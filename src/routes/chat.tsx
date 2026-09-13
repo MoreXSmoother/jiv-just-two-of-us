@@ -15,6 +15,7 @@ import {
   Reply,
   Send,
   Smile,
+  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -103,6 +104,8 @@ function Chat({
   const [recording, setRecording] = useState(false);
   const [typing, setTyping] = useState(false);
   const [online, setOnline] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
@@ -388,6 +391,11 @@ function Chat({
     });
   };
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
+  const filteredMessages = search.trim()
+    ? messages.filter((m) =>
+        `${m.body} ${m.media_name ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
+      )
+    : messages;
   return (
     <div className="flex min-h-screen flex-col paper-grain bg-paper text-ink text-sm">
       <div className="mx-auto flex w-full max-w-3xl grow flex-col">
@@ -398,14 +406,44 @@ function Chat({
           >
             <ArrowLeft className="size-3" /> home
           </Link>
-          <div className="text-right">
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Search conversation"
+              onClick={() => setSearchOpen((v) => !v)}
+              className={`rounded-full p-2 ring-1 ring-cream/60 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
+            >
+              <Search className="size-3.5 text-ink-soft" />
+            </button>
+            <div className="text-right">
             <p className="font-display text-xl italic leading-none">{partnerName}</p>
             <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
               <span className={`size-1.5 rounded-full ${online ? "bg-terra" : "bg-line"}`} />
               {online ? "active now" : typing ? "typing…" : "just two of us"}
             </p>
+            </div>
           </div>
         </header>
+        {searchOpen && (
+          <div className="px-4 pb-2">
+            <div className="flex items-center gap-2 rounded-2xl bg-cream/60 px-3 py-2 ring-1 ring-cream/50">
+              <Search className="size-3.5 text-ink-soft" />
+              <input
+                autoFocus
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search your conversation…"
+                className="min-w-0 grow bg-transparent font-display text-sm italic outline-none placeholder:text-ink-soft"
+              />
+              {search && (
+                <span className={mono}>{filteredMessages.length} found</span>
+              )}
+              <button type="button" onClick={() => setSearch("")} aria-label="Clear search">
+                <X className="size-3.5 text-ink-soft" />
+              </button>
+            </div>
+          </div>
+        )}
         <div className="grow px-4 pb-4">
           {isLoading ? (
             <p className="mt-10 text-center font-display text-lg italic text-ink-soft">
@@ -418,10 +456,15 @@ function Chat({
                 This page is only ever the two of you. Say the first thing.
               </p>
             </div>
+          ) : search && filteredMessages.length === 0 ? (
+            <div className="rise card-tint mt-6 rounded-[28px] bg-cream/50 p-6 text-center">
+              <p className={mono}>nothing found</p>
+              <p className="mt-2 font-display text-lg italic">Try another word or phrase.</p>
+            </div>
           ) : (
             <div className="flex flex-col gap-2">
-              {messages.map((m, i) => {
-                const prev = messages[i - 1];
+              {filteredMessages.map((m, i) => {
+                const prev = filteredMessages[i - 1];
                 const mine = m.sender_id === userId;
                 const showDate =
                   !prev || !isSameDay(new Date(prev.created_at), new Date(m.created_at));
@@ -532,7 +575,9 @@ function Chat({
                               <Pencil className="size-3" /> Edit
                             </button>
                             <button
-                              onClick={() => remove.mutate(m.id)}
+                              onClick={() => {
+                                if (window.confirm("Delete this message?")) remove.mutate(m.id);
+                              }}
                               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"
                             >
                               <Trash2 className="size-3" /> Delete
