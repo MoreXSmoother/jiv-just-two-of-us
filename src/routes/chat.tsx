@@ -160,7 +160,13 @@ function Chat({
   });
   useEffect(() => {
     const ch = supabase
-      .channel(`chat:${pairId}`, { config: { presence: { key: userId } } })
+      .channel(`chat:${pairId}`, {
+        config: {
+          private: true,
+          broadcast: { ack: true },
+          presence: { key: userId },
+        },
+      })
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
@@ -207,6 +213,12 @@ function Chat({
       .on("broadcast", { event: "reaction_changed" }, ({ payload }) => {
         const reaction = payload.reaction as Reaction | undefined;
         if (!reaction?.id || !reaction.message_id) return;
+        if (payload.operation === "DELETE") {
+          qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
+            current.filter((r) => r.id !== reaction.id),
+          );
+          return;
+        }
         qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
           current.some((r) => r.id === reaction.id) ? current : [...current, reaction],
         );
