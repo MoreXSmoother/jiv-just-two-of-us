@@ -27,18 +27,17 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-foreground: var(--ink);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
+  --color-muted-foreground: var(--ink-soft);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-foreground: var(--ink);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-foreground: var(--paper);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
-  /* Jiv journal tokens */
   --color-paper: var(--paper);
   --color-paper-2: var(--paper-2);
   --color-ink: var(--ink);
@@ -66,7 +65,6 @@
   --terra: oklch(0.63 0.1 40);
   --line: oklch(0.89 0.025 85);
   --cream: oklch(0.99 0.008 90);
-
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--cream);
@@ -89,41 +87,31 @@
 }
 
 @layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
+  * { border-color: var(--color-border); }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  html, body, #root { width: 100%; min-width: 0; overflow-x: hidden; }
+  button, a, input, textarea, select { touch-action: manipulation; }
 }
 
-/* Gentle journal entrances */
 @keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
 }
 
 @utility rise {
   animation: rise 0.6s cubic-bezier(0.32, 0.72, 0, 1) both;
 }
 
-/* Paper-like card surfaces layered over the journal page */
 @utility card-tint {
   backdrop-filter: blur(12px);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cream) 45%, transparent);
 }
 
-/* Subtle paper grain over the whole app */
 @utility paper-grain {
   position: relative;
   &::before {
@@ -132,37 +120,59 @@
     inset: 0;
     pointer-events: none;
     opacity: 0.35;
-    background-image: radial-gradient(
-        color-mix(in oklab, var(--ink) 4%, transparent) 1px,
-        transparent 1px
-      ),
+    background-image: radial-gradient(color-mix(in oklab, var(--ink) 4%, transparent) 1px, transparent 1px),
       radial-gradient(color-mix(in oklab, var(--ink) 3%, transparent) 1px, transparent 1px);
-    background-size:
-      22px 22px,
-      34px 34px;
-    background-position:
-      0 0,
-      11px 17px;
+    background-size: 22px 22px, 34px 34px;
+    background-position: 0 0, 11px 17px;
   }
 }
 
-/* Responsive journal layout: preserve the narrow reading rhythm on phones,
-   while allowing tablets and desktops to use their available canvas. */
-@layer base {
-  html, body, #root { width: 100%; min-width: 0; overflow-x: hidden; }
-  button, a, input, textarea, select { touch-action: manipulation; }
+/* Restore Jiv V6 splash motion. */
+@keyframes jiv-fade-in {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes jiv-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes jiv-dot-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 0.7; transform: scale(1); }
+}
+
+@utility jiv-splash-logo {
+  animation: jiv-fade-in 0.7s cubic-bezier(0.32, 0.72, 0, 1) both,
+    jiv-float 2.4s ease-in-out 0.7s infinite;
+}
+
+@utility jiv-splash-dot {
+  animation: jiv-dot-pulse 1.4s ease-in-out infinite;
+}
+
+@utility app-ready {
+  animation: rise 0.4s ease-out both;
 }
 
 @media (min-width: 768px) {
-  main, header, footer { max-width: 100%; }
+  .max-w-3xl { max-width: 48rem; }
 }
-
 @media (min-width: 1024px) {
-  .max-w-3xl { max-width: 64rem; }
+  .max-w-3xl { max-width: 60rem; }
 }
-
+@media (min-width: 1280px) {
+  .max-w-3xl { max-width: 72rem; }
+}
+@media (min-width: 1536px) {
+  .max-w-3xl { max-width: 76rem; }
+}
 @media (max-width: 480px) {
   .max-w-3xl { max-width: 100%; }
 }
 
-
+@media (prefers-reduced-motion: reduce) {
+  .jiv-splash-logo { animation: jiv-fade-in 0.3s ease both; }
+  .jiv-splash-dot { animation: none; }
+}
