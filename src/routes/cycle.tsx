@@ -37,6 +37,25 @@ const inputCls =
 
 const SYMPTOMS = ["cramps", "headache", "bloating", "fatigue", "mood changes"] as const;
 
+const MIN_CYCLE_LENGTH = 15;
+const MAX_CYCLE_LENGTH = 60;
+const MIN_PERIOD_LENGTH = 1;
+const MAX_PERIOD_LENGTH = 15;
+const MAX_PERIOD_SPAN = 31;
+const MAX_NOTE_LENGTH = 500;
+
+function validateCycleDates(start: string, end: string) {
+  const today = todayUtc();
+  if (!start) return "Please choose a start date";
+  if (start > today) return "A period can't start in the future";
+  if (end && end > today) return "The end date can't be in the future";
+  if (end && end < start) return "The end date can't be before the start date";
+  if (end && differenceInCalendarDays(parseISO(end), parseISO(start)) + 1 > MAX_PERIOD_SPAN) {
+    return "That period looks too long — please check the dates";
+  }
+  return null;
+}
+
 type Entry = {
   id: string;
   user_id: string;
@@ -114,6 +133,14 @@ function CyclePage() {
 
   const saveSettings = useMutation({
     mutationFn: async (patch: Partial<Settings>) => {
+      if (patch.cycle_length !== undefined &&
+          (!Number.isInteger(patch.cycle_length) || patch.cycle_length < MIN_CYCLE_LENGTH || patch.cycle_length > MAX_CYCLE_LENGTH)) {
+        throw new Error(`Cycle length must be between ${MIN_CYCLE_LENGTH} and ${MAX_CYCLE_LENGTH} days`);
+      }
+      if (patch.period_length !== undefined &&
+          (!Number.isInteger(patch.period_length) || patch.period_length < MIN_PERIOD_LENGTH || patch.period_length > MAX_PERIOD_LENGTH)) {
+        throw new Error(`Bleeding duration must be between ${MIN_PERIOD_LENGTH} and ${MAX_PERIOD_LENGTH} days`);
+      }
       const { error } = await supabase
         .from("cycle_settings")
         .upsert({ ...data!.settings, ...patch, user_id: userId! }, { onConflict: "user_id" });
@@ -139,6 +166,14 @@ function CyclePage() {
   const startedToday = useMutation({
     mutationFn: async () => {
       const today = todayUtc();
+      const { data: existing, error: existingError } = await supabase
+        .from("cycle_entries")
+        .select("id")
+        .eq("user_id", userId!)
+        .eq("start_date", today)
+        .maybeSingle();
+      if (existingError) throw existingError;
+      if (existing) throw new Error("Today is already recorded");
       const { error } = await supabase
         .from("cycle_entries")
         .insert({ user_id: userId!, start_date: today, symptoms: [] });
@@ -423,7 +458,9 @@ function CyclePage() {
                       <Pencil className="size-3.5" />
                     </button>
                     <button
-                      onClick={() => removeEntry.mutate(e.id)}
+                      onClick={() => {
+                        if (window.confirm("Remove this cycle entry?")) removeEntry.mutate(e.id);
+                      }}
                       aria-label="Delete entry"
                       className="rounded-full p-1 text-ink-soft transition-colors hover:text-terra"
                     >
@@ -490,12 +527,34 @@ function EntryDialog({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!start) return;
-    if (end && end < start) {
-      toast.error("The end date can't be before the start date");
+    const dateError = validateCycleDates(start, end);
+    if (dateError) {
+      toast.error(dateError);
+      return;
+    }
+    if (note.trim().length > MAX_NOTE_LENGTH) {
+      toast.error(`Keep the note under ${MAX_NOTE_LENGTH} characters`);
       return;
     }
     setBusy(true);
+    if (!entry) {
+      const { data: duplicate, error: duplicateError } = await supabase
+        .from("cycle_entries")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("start_date", start)
+        .maybeSingle();
+      if (duplicateError) {
+        setBusy(false);
+        toast.error(duplicateError.message);
+        return;
+      }
+      if (duplicate) {
+        setBusy(false);
+        toast.error("A period is already recorded for this start date");
+        return;
+      }
+    }
     const payload = {
       user_id: userId,
       start_date: start,
@@ -564,6 +623,7 @@ function EntryDialog({
           <input
             className={inputCls}
             placeholder="a quiet note, just for you"
+            maxLength={MAX_NOTE_LENGTH}
             value={note}
             onChange={(ev) => setNote(ev.target.value)}
           />
