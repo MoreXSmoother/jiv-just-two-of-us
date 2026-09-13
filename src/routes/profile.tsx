@@ -2,7 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, HeartCrack, LogOut, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Camera, ChevronDown, HeartCrack, LogOut, ShieldAlert, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { deleteMyAccount } from "@/lib/account.functions";
@@ -27,6 +27,20 @@ const mono = "font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft";
 const card = "card-tint rounded-[28px] p-5";
 const input =
   "w-full rounded-2xl bg-paper/70 ring-1 ring-line px-4 py-3 text-sm text-ink placeholder:text-ink-soft/70 placeholder:italic focus:outline-none focus:ring-terra";
+
+function DefaultAvatar({ gender }: { gender: string | null }) {
+  const female = gender === "female";
+  return (
+    <svg viewBox="0 0 120 120" role="img" aria-label={`${female ? "Female" : "Male"} default avatar`} className="size-full">
+      <circle cx="60" cy="60" r="60" fill={female ? "#f2d5d0" : "#dce4d1"} />
+      <circle cx="60" cy="47" r="23" fill="#f3c7a9" />
+      <path d={female ? "M34 48c0-22 12-34 27-34 18 0 29 13 27 37-7-8-14-13-26-13-10 0-19 4-28 10Z" : "M34 48c1-24 13-35 28-35 16 0 26 10 27 31-8-8-16-12-28-12-10 0-19 6-27 16Z"} fill={female ? "#5b493f" : "#4c433f"} />
+      <path d="M31 104c5-22 16-32 29-32s24 10 29 32Z" fill={female ? "#b9857b" : "#6f7b68"} />
+      <circle cx="52" cy="49" r="2" fill="#4c433f" /><circle cx="68" cy="49" r="2" fill="#4c433f" />
+      <path d="M55 60c3 2 7 2 10 0" fill="none" stroke="#8d5f51" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 function ProfilePage() {
   const navigate = useNavigate();
@@ -114,6 +128,15 @@ function ProfilePage() {
     onError: (e: Error) => toast.error(e.message),
   });
 
+  const removePhoto = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", userId!);
+      if (error) throw error;
+    },
+    onSuccess: () => { refresh(); toast.success("Photo removed — your default avatar is back"); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const changePassword = useMutation({
     mutationFn: async () => {
       if (pw.length < 6) throw new Error("Use at least 6 characters.");
@@ -180,22 +203,15 @@ function ProfilePage() {
           <div className={`${card} bg-rose/30`}>
             <p className={mono}>who you are</p>
             <div className="mt-4 flex items-center gap-4">
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="relative shrink-0 rounded-full"
-                aria-label="Change profile photo"
-              >
-                <img
-                  src={profile.avatar_url ?? partnerFallback}
-                  alt="Your profile"
-                  width={512}
-                  height={512}
-                  className="size-20 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5"
-                />
-                <span className="absolute -bottom-1 -right-1 rounded-full bg-cream p-1.5 ring-1 ring-line">
+              <div className="relative shrink-0">
+                <button onClick={() => fileRef.current?.click()} className="size-20 overflow-hidden rounded-full outline-1 -outline-offset-1 outline-ink/5" aria-label="Change profile photo">
+                  {profile.avatar_url ? <img src={profile.avatar_url} alt="Your profile" width={512} height={512} className="size-full object-cover" /> : <DefaultAvatar gender={profile.gender} />}
+                </button>
+                <button onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -right-1 rounded-full bg-cream p-1.5 ring-1 ring-line" aria-label="Change profile photo">
                   <Camera className="size-3.5 text-ink-soft" />
-                </span>
-              </button>
+                </button>
+                {profile.avatar_url && <button onClick={() => removePhoto.mutate()} className="absolute -left-1 -bottom-1 rounded-full bg-cream p-1.5 text-terra ring-1 ring-line" aria-label="Remove profile photo"><Trash2 className="size-3" /></button>}
+              </div>
               <input
                 ref={fileRef}
                 type="file"
@@ -230,29 +246,16 @@ function ProfilePage() {
                   onChange={(e) => setBirthday(e.target.value)}
                 />
               </div>
-              <div>
+              <div className="flex items-center justify-between gap-3">
                 <p className={mono}>you are</p>
-                <div className="mt-1.5 flex gap-2">
-                  {(["female", "male"] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => saveProfile.mutate({ gender: g })}
-                      className={`grow rounded-2xl py-2.5 text-sm ring-1 transition-colors ${
-                        profile.gender === g
-                          ? "bg-butter/80 font-semibold ring-cream/60"
-                          : "bg-paper/70 font-medium ring-line hover:bg-cream/70"
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
+                <div className="relative">
+                  <select value={profile.gender ?? ""} onChange={(e) => saveProfile.mutate({ gender: e.target.value || null })} className="appearance-none rounded-full bg-paper/70 py-2 pl-4 pr-9 text-xs font-medium capitalize ring-1 ring-line outline-none focus:ring-terra" aria-label="Choose gender">
+                    <option value="">Choose</option><option value="male">Male</option><option value="female">Female</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-ink-soft" />
                 </div>
-                <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-ink-soft">
-                  you can change this any time — it only decides whether the cycle page is yours to
-                  keep
-                </p>
               </div>
+              <p className="-mt-1 font-mono text-[10px] leading-relaxed text-ink-soft">This also chooses your default avatar when you remove your photo.</p>
               <button
                 onClick={() =>
                   saveProfile.mutate({
