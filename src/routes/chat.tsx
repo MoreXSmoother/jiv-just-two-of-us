@@ -23,6 +23,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome } from "@/lib/jiv";
 import { JivLogo } from "@/components/jiv-logo";
+import { JivDoll } from "@/components/jiv-doll";
 
 type Message = {
   id: string;
@@ -81,6 +82,8 @@ function ChatRoute() {
       pairId={data.pair.id}
       userId={userId!}
       partnerName={data.partner?.display_name ?? "your person"}
+      partnerGender={data.partner?.gender ?? null}
+      partnerDollId={data.partner?.doll_id ?? 1}
     />
   );
 }
@@ -89,10 +92,14 @@ function Chat({
   pairId,
   userId,
   partnerName,
+  partnerGender,
+  partnerDollId,
 }: {
   pairId: string;
   userId: string;
   partnerName: string;
+  partnerGender: string | null;
+  partnerDollId: number;
 }) {
   const qc = useQueryClient();
   const chatChannel = useRef<RealtimeChannel | null>(null);
@@ -104,6 +111,12 @@ function Chat({
   const [recording, setRecording] = useState(false);
   const [typing, setTyping] = useState(false);
   const [online, setOnline] = useState(false);
+  const [partnerDoll, setPartnerDoll] = useState(partnerDollId);
+  const [partnerGenderLive, setPartnerGenderLive] = useState(partnerGender);
+  const [dollMoment, setDollMoment] = useState<
+    "online" | "typing" | "seen" | "message" | "sleeping"
+  >("sleeping");
+  const dollMomentTimer = useRef<number | undefined>(undefined);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const pendingReadBroadcast = useRef<string[]>([]);
@@ -164,147 +177,216 @@ function Chat({
     let fallbackTimer: number | undefined;
     let activeChannel: RealtimeChannel | null = null;
     const setup = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
       if (session?.access_token) await supabase.realtime.setAuth(session.access_token);
+      const { data: myProfile } = await supabase
+        .from("profiles")
+        .select("doll_id, gender")
+        .eq("id", userId)
+        .maybeSingle();
       if (disposed) return;
       if (activeChannel) {
         await supabase.removeChannel(activeChannel);
         activeChannel = null;
       }
-      const ch = supabase.channel(`chat:${pairId}`, {
-        config: {
-          private: true,
-          broadcast: { ack: true },
-          presence: { key: userId },
-        },
-      })
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
-        (payload) => {
-          const incoming = payload.new as Message | null;
-          const old = payload.old as Partial<Message> | null;
-          if (payload.eventType === "INSERT" && incoming?.id) {
-            qc.setQueryData<Message[]>(key, (current = []) =>
-              current.some((m) => m.id === incoming.id)
-                ? current
-                : [...current, incoming].sort((a, b) =>
-                    a.created_at.localeCompare(b.created_at),
-                  ),
-            );
-          } else if (payload.eventType === "UPDATE" && incoming?.id) {
-            qc.setQueryData<Message[]>(key, (current = []) =>
-              current.map((m) => (m.id === incoming.id ? { ...m, ...incoming } : m)),
-            );
-          } else if (payload.eventType === "DELETE" && old?.id) {
-            qc.setQueryData<Message[]>(key, (current = []) =>
-              current.filter((m) => m.id !== old.id),
+      const ch = supabase
+        .channel(`chat:${pairId}`, {
+          config: {
+            private: true,
+            broadcast: { ack: true },
+            presence: { key: userId },
+          },
+        })
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
+          (payload) => {
+            const incoming = payload.new as Message | null;
+            const old = payload.old as Partial<Message> | null;
+            if (payload.eventType === "INSERT" && incoming?.id) {
+              qc.setQueryData<Message[]>(key, (current = []) =>
+                current.some((m) => m.id === incoming.id)
+                  ? current
+                  : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+              );
+            } else if (payload.eventType === "UPDATE" && incoming?.id) {
+              qc.setQueryData<Message[]>(key, (current = []) =>
+                current.map((m) => (m.id === incoming.id ? { ...m, ...incoming } : m)),
+              );
+            } else if (payload.eventType === "DELETE" && old?.id) {
+              qc.setQueryData<Message[]>(key, (current = []) =>
+                current.filter((m) => m.id !== old.id),
+              );
+            }
+            qc.invalidateQueries({ queryKey: reactionsKey });
+            qc.invalidateQueries({ queryKey: readsKey });
+          },
+        )
+        .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () =>
+          qc.invalidateQueries({ queryKey: reactionsKey }),
+        )
+        .on("postgres_changes", { event: "*", schema: "public", table: "message_reads" }, () =>
+          qc.invalidateQueries({ queryKey: readsKey }),
+        )
+        .on("presence", { event: "sync" }, () => {
+          const state = ch.presenceState() as Record<
+            string,
+            Array<{ userId?: string; online?: boolean; dollId?: number; gender?: string | null }>
+          >;
+          const partner = Object.entries(state).find(([key]) => key !== userId)?.[1]?.[0];
+          const isOnline = !!partner;
+          setOnline(isOnline);
+          if (partner?.dollId) setPartnerDoll(partner.dollId);
+          if (partner?.gender) setPartnerGenderLive(partner.gender);
+          if (isOnline) setDollMoment("online");
+          else setDollMoment("sleeping");
+        })
+        .on("presence", { event: "join" }, ({ key }) => {
+          if (key !== userId) {
+            setOnline(true);
+            setDollMoment("online");
+          }
+        })
+        .on("presence", { event: "leave" }, ({ key }) => {
+          if (key !== userId) {
+            setOnline(false);
+            setDollMoment("sleeping");
+          }
+        })
+        .on("broadcast", { event: "typing" }, ({ payload }) => {
+          if (payload.userId !== userId) {
+            setTyping(!!payload.typing);
+            setDollMoment(payload.typing ? "typing" : "online");
+            window.setTimeout(() => {
+              setTyping(false);
+              setDollMoment((current) => (current === "typing" ? "online" : current));
+            }, 1800);
+          }
+        })
+        .on("broadcast", { event: "doll_changed" }, ({ payload }) => {
+          if (payload.userId !== userId) {
+            if (Number.isInteger(payload.dollId)) setPartnerDoll(payload.dollId);
+            if (payload.gender) setPartnerGenderLive(payload.gender);
+            setDollMoment("message");
+            if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
+            dollMomentTimer.current = window.setTimeout(
+              () => setDollMoment(online ? "online" : "sleeping"),
+              1200,
             );
           }
-          qc.invalidateQueries({ queryKey: reactionsKey });
-          qc.invalidateQueries({ queryKey: readsKey });
-        },
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () =>
-        qc.invalidateQueries({ queryKey: reactionsKey }),
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "message_reads" }, () =>
-        qc.invalidateQueries({ queryKey: readsKey }),
-      )
-      .on("presence", { event: "sync" }, () => {
-        const state = ch.presenceState();
-        setOnline(Object.keys(state).some((k) => k !== userId));
-      })
-      .on("broadcast", { event: "typing" }, ({ payload }) => {
-        if (payload.userId !== userId) {
-          setTyping(payload.typing);
-          window.setTimeout(() => setTyping(false), 1800);
-        }
-      })
-      .on("broadcast", { event: "reaction_changed" }, ({ payload }) => {
-        const reaction = payload.reaction as Reaction | undefined;
-        if (!reaction?.id || !reaction.message_id) return;
-        if (payload.operation === "DELETE") {
+        })
+        .on("broadcast", { event: "reaction_changed" }, ({ payload }) => {
+          const reaction = payload.reaction as Reaction | undefined;
+          if (!reaction?.id || !reaction.message_id) return;
+          if (payload.operation === "DELETE") {
+            qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
+              current.filter((r) => r.id !== reaction.id),
+            );
+            return;
+          }
           qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
-            current.filter((r) => r.id !== reaction.id),
+            current.some((r) => r.id === reaction.id) ? current : [...current, reaction],
           );
-          return;
-        }
-        qc.setQueryData<Reaction[]>(reactionsKey, (current = []) =>
-          current.some((r) => r.id === reaction.id) ? current : [...current, reaction],
-        );
-      })
-      .on("broadcast", { event: "reactions_sync" }, ({ payload }) => {
-        if (!Array.isArray(payload.reactions)) return;
-        qc.setQueryData<Reaction[]>(reactionsKey, payload.reactions as Reaction[]);
-      })
-      .on("broadcast", { event: "message_created" }, ({ payload }) => {
-        const incoming = payload.message as Message | undefined;
-        if (!incoming?.id || incoming.pair_id !== pairId) return;
-        qc.setQueryData<Message[]>(key, (current = []) =>
-          current.some((m) => m.id === incoming.id)
-            ? current
-            : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-        );
-      })
-      .on("broadcast", { event: "message_read" }, ({ payload }) => {
-        if (payload.userId === userId || !Array.isArray(payload.messageIds)) return;
-        const readAt = payload.readAt ?? new Date().toISOString();
-        qc.setQueryData<Read[]>(readsKey, (current = []) => {
-          const next = [...current];
-          for (const messageId of payload.messageIds as string[]) {
-            if (!next.some((r) => r.message_id === messageId && r.user_id === payload.userId)) {
-              next.push({ message_id: messageId, user_id: payload.userId, read_at: readAt });
-            }
+        })
+        .on("broadcast", { event: "reactions_sync" }, ({ payload }) => {
+          if (!Array.isArray(payload.reactions)) return;
+          qc.setQueryData<Reaction[]>(reactionsKey, payload.reactions as Reaction[]);
+        })
+        .on("broadcast", { event: "message_created" }, ({ payload }) => {
+          const incoming = payload.message as Message | undefined;
+          if (!incoming?.id || incoming.pair_id !== pairId) return;
+          qc.setQueryData<Message[]>(key, (current = []) =>
+            current.some((m) => m.id === incoming.id)
+              ? current
+              : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+          );
+          if (incoming.sender_id !== userId) {
+            setDollMoment("message");
+            if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
+            dollMomentTimer.current = window.setTimeout(
+              () => setDollMoment(online ? "online" : "sleeping"),
+              1200,
+            );
           }
-          return next;
-        });
-      })
-      .subscribe(async (status, err) => {
-        if (status === "SUBSCRIBED") {
-          activeChannel = ch;
-          chatChannel.current = ch;
-          if (reconnectTimer) { window.clearTimeout(reconnectTimer); reconnectTimer = undefined; }
-          if (fallbackTimer) { window.clearInterval(fallbackTimer); fallbackTimer = undefined; }
-          await ch.track({ online: true });
-          const pending = [...pendingReadBroadcast.current];
-          pendingReadBroadcast.current = [];
-          if (pending.length) {
-            await ch.send({
-              type: "broadcast",
-              event: "message_read",
-              payload: { userId, messageIds: pending, readAt: new Date().toISOString() },
+        })
+        .on("broadcast", { event: "message_read" }, ({ payload }) => {
+          if (payload.userId === userId || !Array.isArray(payload.messageIds)) return;
+          setDollMoment("seen");
+          if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
+          dollMomentTimer.current = window.setTimeout(
+            () => setDollMoment(online ? "online" : "sleeping"),
+            1400,
+          );
+          const readAt = payload.readAt ?? new Date().toISOString();
+          qc.setQueryData<Read[]>(readsKey, (current = []) => {
+            const next = [...current];
+            for (const messageId of payload.messageIds as string[]) {
+              if (!next.some((r) => r.message_id === messageId && r.user_id === payload.userId)) {
+                next.push({ message_id: messageId, user_id: payload.userId, read_at: readAt });
+              }
+            }
+            return next;
+          });
+        })
+        .subscribe(async (status, err) => {
+          if (status === "SUBSCRIBED") {
+            activeChannel = ch;
+            chatChannel.current = ch;
+            if (reconnectTimer) {
+              window.clearTimeout(reconnectTimer);
+              reconnectTimer = undefined;
+            }
+            if (fallbackTimer) {
+              window.clearInterval(fallbackTimer);
+              fallbackTimer = undefined;
+            }
+            await ch.track({
+              online: true,
+              userId,
+              dollId: myProfile?.doll_id ?? 1,
+              gender: myProfile?.gender ?? null,
             });
-          }
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          console.error("Jiv chat realtime subscription failed", status, err);
-          chatChannel.current = null;
-          if (!disposed) {
-            if (!fallbackTimer) {
-              fallbackTimer = window.setInterval(() => {
-                void qc.invalidateQueries({ queryKey: key });
-                void qc.invalidateQueries({ queryKey: reactionsKey });
-              }, 2000);
+            const pending = [...pendingReadBroadcast.current];
+            pendingReadBroadcast.current = [];
+            if (pending.length) {
+              await ch.send({
+                type: "broadcast",
+                event: "message_read",
+                payload: { userId, messageIds: pending, readAt: new Date().toISOString() },
+              });
             }
-            reconnectTimer = window.setTimeout(() => { void setup(); }, 1500);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            console.error("Jiv chat realtime subscription failed", status, err);
+            chatChannel.current = null;
+            if (!disposed) {
+              if (!fallbackTimer) {
+                fallbackTimer = window.setInterval(() => {
+                  void qc.invalidateQueries({ queryKey: key });
+                  void qc.invalidateQueries({ queryKey: reactionsKey });
+                }, 2000);
+              }
+              reconnectTimer = window.setTimeout(() => {
+                void setup();
+              }, 1500);
+            }
           }
-        }
-      });
+        });
     };
     void setup();
     return () => {
       disposed = true;
       if (reconnectTimer) window.clearTimeout(reconnectTimer);
       if (fallbackTimer) window.clearInterval(fallbackTimer);
+      if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
       chatChannel.current = null;
       if (activeChannel) void supabase.removeChannel(activeChannel);
     };
   }, [pairId, userId, qc]);
   useEffect(() => {
     if (!messages.length || document.visibilityState !== "visible") return;
-    const unreadIds = messages
-      .filter((m) => m.sender_id !== userId)
-      .map((m) => m.id);
+    const unreadIds = messages.filter((m) => m.sender_id !== userId).map((m) => m.id);
     if (!unreadIds.length) return;
     const readAt = new Date().toISOString();
     let cancelled = false;
@@ -323,9 +405,7 @@ function Chat({
         qc.setQueryData<Read[]>(readsKey, (current = []) => {
           const next = [...current];
           for (const messageId of unreadIds) {
-            const index = next.findIndex(
-              (r) => r.message_id === messageId && r.user_id === userId,
-            );
+            const index = next.findIndex((r) => r.message_id === messageId && r.user_id === userId);
             const value = { message_id: messageId, user_id: userId, read_at: readAt };
             if (index >= 0) next[index] = value;
             else next.push(value);
@@ -453,7 +533,10 @@ function Chat({
       void supabase
         .from("message_reactions")
         .select("*")
-        .in("message_id", messages.map((m) => m.id))
+        .in(
+          "message_id",
+          messages.map((m) => m.id),
+        )
         .then(({ data }) => {
           if (!data) return;
           void chatChannel.current?.send({
@@ -571,6 +654,18 @@ function Chat({
             <ArrowLeft className="size-3" /> home
           </Link>
           <div className="flex items-center gap-3">
+            <div className="relative block">
+              <JivDoll
+                id={partnerDoll}
+                gender={partnerGenderLive as "male" | "female" | null}
+                state={dollMoment}
+                size="sm"
+              />
+              <span
+                className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-paper ${online ? "bg-terra" : "bg-line"}`}
+                aria-label={online ? "Online" : "Offline"}
+              />
+            </div>
             <button
               type="button"
               aria-label="Search conversation"
@@ -580,11 +675,11 @@ function Chat({
               <Search className="size-3.5 text-ink-soft" />
             </button>
             <div className="text-right">
-            <p className="font-display text-xl italic leading-none">{partnerName}</p>
-            <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
-              <span className={`size-1.5 rounded-full ${online ? "bg-terra" : "bg-line"}`} />
-              {online ? "active now" : typing ? "typing…" : "just two of us"}
-            </p>
+              <p className="font-display text-xl italic leading-none">{partnerName}</p>
+              <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
+                <span className={`size-1.5 rounded-full ${online ? "bg-terra" : "bg-line"}`} />
+                {typing ? "typing…" : online ? "active now" : "sleeping"}
+              </p>
             </div>
           </div>
         </header>
@@ -599,9 +694,7 @@ function Chat({
                 placeholder="Search your conversation…"
                 className="min-w-0 grow bg-transparent font-display text-sm italic outline-none placeholder:text-ink-soft"
               />
-              {search && (
-                <span className={mono}>{filteredMessages.length} found</span>
-              )}
+              {search && <span className={mono}>{filteredMessages.length} found</span>}
               <button type="button" onClick={() => setSearch("")} aria-label="Clear search">
                 <X className="size-3.5 text-ink-soft" />
               </button>
@@ -631,7 +724,8 @@ function Chat({
                 const prev = filteredMessages[i - 1];
                 const mine = m.sender_id === userId;
                 const next = filteredMessages[i + 1];
-                const grouped = next?.sender_id === m.sender_id &&
+                const grouped =
+                  next?.sender_id === m.sender_id &&
                   isSameDay(new Date(next.created_at), new Date(m.created_at));
                 const showDate =
                   !prev || !isSameDay(new Date(prev.created_at), new Date(m.created_at));
@@ -646,7 +740,9 @@ function Chat({
                         {format(new Date(m.created_at), "EEEE, MMMM d")}
                       </p>
                     )}
-                    <div className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "py-px" : "py-0.5"}`}>
+                    <div
+                      className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "py-px" : "py-0.5"}`}
+                    >
                       <div className="relative max-w-[82%]">
                         {quoted && (
                           <div className="mb-1 rounded-xl bg-cream/55 px-3 py-2 text-xs ring-1 ring-line">
@@ -694,28 +790,30 @@ function Chat({
                             ))}
                           </div>
                         )}
-                        {!grouped && <div className="mt-0.5 flex items-center gap-0.5">
-                          <button
-                            onClick={() => setReplying(m)}
-                            className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
-                          >
-                            <Reply className="size-3" />
-                          </button>
-                          <button
-                            onClick={() => setPicker(picker === m.id ? null : m.id)}
-                            className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
-                          >
-                            <Smile className="size-3" />
-                          </button>
-                          {mine && !m.deleted_at && (
+                        {!grouped && (
+                          <div className="mt-0.5 flex items-center gap-0.5">
                             <button
-                              onClick={() => setMenu(menu === m.id ? null : m.id)}
+                              onClick={() => setReplying(m)}
                               className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
                             >
-                              <MoreHorizontal className="size-3" />
+                              <Reply className="size-3" />
                             </button>
-                          )}
-                        </div>}
+                            <button
+                              onClick={() => setPicker(picker === m.id ? null : m.id)}
+                              className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
+                            >
+                              <Smile className="size-3" />
+                            </button>
+                            {mine && !m.deleted_at && (
+                              <button
+                                onClick={() => setMenu(menu === m.id ? null : m.id)}
+                                className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
+                              >
+                                <MoreHorizontal className="size-3" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                         {picker === m.id && (
                           <div
                             className={`absolute z-20 mt-1 flex w-max max-w-[calc(100vw-2rem)] gap-1 overflow-x-auto rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${mine ? "right-0" : "left-0"}`}
