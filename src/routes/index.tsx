@@ -392,7 +392,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
             tucked between pages
           </p>
 
-          <div className="mt-4 space-y-4">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {memories.length === 0 && (
               <p className="rounded-2xl bg-cream/45 p-5 text-center font-display text-base italic text-ink-soft ring-1 ring-cream/50">
                 No pages yet — add the first photograph you never want to lose.
