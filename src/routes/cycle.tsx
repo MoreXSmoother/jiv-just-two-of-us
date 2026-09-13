@@ -408,69 +408,8 @@ function CyclePage() {
           </div>
         </section>
 
-        {/* Recent cycle timeline */}
-        <section className="rise mt-4 px-4 [animation-delay:220ms]">
-          <div className="card-tint rounded-[28px] bg-paper/60 p-5 ring-1 ring-cream/50">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <p className={mono}>recent cycles</p>
-                <p className="mt-1 font-display text-lg italic">a little timeline of what you've logged</p>
-              </div>
-              <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
-                last {Math.min(entries.length, 6)}
-              </span>
-            </div>
-            {entries.length > 0 ? (
-              <div className="mt-4 space-y-3">
-                {entries.slice(0, 6).map((e, index) => {
-                  const duration = e.end_date
-                    ? differenceInCalendarDays(parseISO(e.end_date), parseISO(e.start_date)) + 1
-                    : null;
-                  const gap =
-                    index < entries.length - 1
-                      ? differenceInCalendarDays(
-                          parseISO(e.start_date),
-                          parseISO(entries[index + 1].start_date),
-                        )
-                      : null;
-                  const differsFromUsual = gap !== null && Math.abs(gap - settings.cycle_length) >= 8;
-                  const width = duration ? Math.min(100, Math.max(18, duration * 10)) : 18;
-                  return (
-                    <div key={e.id} className="rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/40">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="font-display text-sm italic">
-                          {format(parseISO(e.start_date), "MMM d, yyyy")}
-                        </p>
-                        <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.13em] text-ink-soft">
-                          {duration ? <span>{duration}d bleed</span> : <span>open</span>}
-                          {gap !== null && <span>· {gap}d gap</span>}
-                        </div>
-                      </div>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sage/20">
-                        <div className="h-full rounded-full bg-terra/55" style={{ width: `${width}%` }} />
-                      </div>
-                      {differsFromUsual && (
-                        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-soft">
-                          different from your usual {settings.cycle_length}d cycle
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-4 rounded-2xl bg-cream/45 p-4 text-center font-display text-sm italic text-ink-soft">
-                Your timeline will appear after your first entry.
-              </p>
-            )}
-            <p className="mt-3 font-mono text-[9px] leading-relaxed tracking-[0.06em] text-ink-soft">
-              The bars show recorded bleeding length; gaps compare start dates. This is just your logged history, not a medical interpretation.
-            </p>
-          </div>
-        </section>
-
         {/* Cycle length + sharing */}
-        <section className="rise mt-4 px-4 [animation-delay:260ms]">
+        <section className="rise mt-4 px-4 [animation-delay:220ms]">
           <div className="card-tint space-y-4 rounded-[28px] bg-sage/30 p-5">
             <div>
               <p className={mono}>your usual cycle</p>
@@ -541,7 +480,7 @@ function CyclePage() {
 
         {/* Partner's shared summary */}
         {partner && (
-          <section className="rise mt-4 px-4 [animation-delay:320ms]">
+          <section className="rise mt-4 px-4 [animation-delay:280ms]">
             <div className="card-tint rounded-[28px] bg-cream/50 p-5">
               <p className={mono}>shared with you</p>
               <p className="mt-2 font-display text-lg italic leading-snug">
@@ -560,7 +499,7 @@ function CyclePage() {
         )}
 
         {/* History */}
-        <section className="rise mt-6 px-4 [animation-delay:380ms]">
+        <section className="rise mt-6 px-4 [animation-delay:340ms]">
           <p className="font-display text-xl italic">History</p>
           <div className="mt-3 space-y-3">
             {entries.length === 0 && (
