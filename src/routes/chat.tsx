@@ -1,9 +1,23 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, isSameDay } from "date-fns";
 import { toast } from "sonner";
-import { ArrowLeft, Send } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  Mic,
+  MoreHorizontal,
+  Paperclip,
+  Pencil,
+  Reply,
+  Send,
+  Smile,
+  Trash2,
+  X,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome } from "@/lib/jiv";
@@ -15,7 +29,17 @@ type Message = {
   sender_id: string;
   body: string;
   created_at: string;
+  reply_to_id: string | null;
+  media_path: string | null;
+  media_type: string | null;
+  media_name: string | null;
+  edited_at: string | null;
+  deleted_at: string | null;
 };
+type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
+type Read = { message_id: string; user_id: string; read_at: string };
+const mono = "font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft";
+const emojis = ["❤️", "😂", "🥹", "😍", "😘", "😭", "🔥", "👍"];
 
 export const Route = createFileRoute("/chat")({
   head: () => ({
@@ -25,50 +49,37 @@ export const Route = createFileRoute("/chat")({
         name: "description",
         content: "A private, real-time conversation just between the two of you.",
       },
-      { property: "og:title", content: "Chat · Jiv — Just Two of Us" },
-      {
-        property: "og:description",
-        content: "A private, real-time conversation just between the two of you.",
-      },
     ],
   }),
   component: ChatRoute,
 });
 
-const mono = "font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft";
-
 function ChatRoute() {
   const navigate = useNavigate();
   const session = useSession();
   const userId = session?.user.id;
-
   useEffect(() => {
     if (session === null) navigate({ to: "/auth" });
   }, [session, navigate]);
-
   const { data, isFetching } = useQuery({
     queryKey: ["home", userId],
     queryFn: () => fetchHome(userId!),
     enabled: !!userId,
   });
-
   useEffect(() => {
     if (data && !data.pair && !isFetching) navigate({ to: "/onboarding" });
   }, [data, isFetching, navigate]);
-
-  if (session === undefined || !data?.pair) {
+  if (session === undefined || !data?.pair)
     return (
       <div className="flex min-h-screen items-center justify-center bg-paper">
-        <JivLogo className="h-24 w-24 object-contain opacity-50" />
+        <JivLogo className="h-24 w-24 opacity-50" />
       </div>
     );
-  }
-
   return (
     <Chat
       pairId={data.pair.id}
       userId={userId!}
-      partnerName={data.partner?.display_name ?? null}
+      partnerName={data.partner?.display_name ?? "your person"}
     />
   );
 }
@@ -80,14 +91,25 @@ function Chat({
 }: {
   pairId: string;
   userId: string;
-  partnerName: string | null;
+  partnerName: string;
 }) {
-  const queryClient = useQueryClient();
+  const qc = useQueryClient();
+  const chatChannel = useRef<RealtimeChannel | null>(null);
   const [draft, setDraft] = useState("");
-  const bottomRef = useRef<HTMLDivElement>(null);
-
+  const [editing, setEditing] = useState<Message | null>(null);
+  const [replying, setReplying] = useState<Message | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [picker, setPicker] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [typing, setTyping] = useState(false);
+  const [online, setOnline] = useState(false);
+  const bottom = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const mediaRef = useRef<MediaRecorder | null>(null);
+  const chunks = useRef<Blob[]>([]);
   const key = ["messages", pairId] as const;
-
+  const reactionsKey = ["message-reactions", pairId] as const;
+  const readsKey = ["message-reads", pairId] as const;
   const { data: messages = [], isLoading } = useQuery({
     queryKey: key,
     queryFn: async () => {
@@ -100,79 +122,290 @@ function Chat({
       return data as Message[];
     },
   });
-
-  // Real-time sync between the two partners.
+  const { data: reactions = [] } = useQuery({
+    queryKey: reactionsKey,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("message_reactions")
+        .select("*")
+        .in(
+          "message_id",
+          messages.map((m) => m.id),
+        );
+      if (error) throw error;
+      return data as Reaction[];
+    },
+    enabled: messages.length > 0,
+  });
+  const { data: reads = [] } = useQuery({
+    queryKey: readsKey,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("message_reads")
+        .select("*")
+        .in(
+          "message_id",
+          messages.map((m) => m.id),
+        );
+      if (error) throw error;
+      return data as Read[];
+    },
+    enabled: messages.length > 0,
+  });
   useEffect(() => {
-    const channel = supabase
-      .channel(`messages:${pairId}`)
+    const ch = supabase
+      .channel(`chat:${pairId}`, { config: { presence: { key: userId } } })
       .on(
         "postgres_changes",
-        { event: "INSERT", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
-        (payload) => {
-          const incoming = payload.new as Message;
-          queryClient.setQueryData<Message[]>(key, (prev) => {
-            if (!prev) return [incoming];
-            if (prev.some((m) => m.id === incoming.id)) return prev;
-            return [...prev, incoming];
-          });
+        { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
+        () => {
+          qc.invalidateQueries({ queryKey: key });
+          qc.invalidateQueries({ queryKey: reactionsKey });
+          qc.invalidateQueries({ queryKey: readsKey });
         },
       )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [pairId, queryClient]);
-
-  const send = useMutation({
-    mutationFn: async (body: string) => {
-      const { data, error } = await supabase
-        .from("messages")
-        .insert({ pair_id: pairId, sender_id: userId, body })
-        .select()
-        .single();
-      if (error) throw error;
-      return data as Message;
-    },
-    onSuccess: (row) => {
-      setDraft("");
-      queryClient.setQueryData<Message[]>(key, (prev) => {
-        if (!prev) return [row];
-        if (prev.some((m) => m.id === row.id)) return prev;
-        return [...prev, row];
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () =>
+        qc.invalidateQueries({ queryKey: reactionsKey }),
+      )
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reads" }, () =>
+        qc.invalidateQueries({ queryKey: readsKey }),
+      )
+      .on("presence", { event: "sync" }, () => {
+        const state = ch.presenceState();
+        setOnline(Object.keys(state).some((k) => k !== userId));
+      })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        if (payload.userId !== userId) {
+          setTyping(payload.typing);
+          window.setTimeout(() => setTyping(false), 1800);
+        }
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          chatChannel.current = ch;
+          await ch.track({ online: true });
+        }
       });
+    return () => {
+      chatChannel.current = null;
+      supabase.removeChannel(ch);
+    };
+  }, [pairId, userId, qc]);
+  useEffect(() => {
+    if (!messages.length) return;
+    const unread = messages.filter(
+      (m) =>
+        m.sender_id !== userId && !reads.some((r) => r.message_id === m.id && r.user_id === userId),
+    );
+    if (unread.length)
+      supabase
+        .from("message_reads")
+        .upsert(
+          unread.map((m) => ({ message_id: m.id, user_id: userId })),
+          { onConflict: "message_id,user_id" },
+        )
+        .then(() => qc.invalidateQueries({ queryKey: readsKey }));
+  }, [messages, userId, reads, qc]);
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length]);
+  const send = useMutation({
+    mutationFn: async ({
+      body,
+      replyTo,
+      mediaPath,
+      mediaType,
+      mediaName,
+    }: {
+      body: string;
+      replyTo: string | null;
+      mediaPath: string | null;
+      mediaType: string | null;
+      mediaName: string | null;
+    }) =>
+      supabase
+        .from("messages")
+        .insert({
+          pair_id: pairId,
+          sender_id: userId,
+          body,
+          reply_to_id: replyTo,
+          media_path: mediaPath,
+          media_type: mediaType,
+          media_name: mediaName,
+        })
+        .select()
+        .single()
+        .then(({ data, error }) => {
+          if (error) throw error;
+          return data;
+        }),
+    onSuccess: () => {
+      setDraft("");
+      setReplying(null);
+      qc.invalidateQueries({ queryKey: key });
     },
     onError: (e: Error) => toast.error(e.message),
   });
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages.length, send.isPending]);
-
+  const edit = useMutation({
+    mutationFn: async ({ id, body }: { id: string; body: string }) => {
+      const { error } = await supabase
+        .from("messages")
+        .update({ body, edited_at: new Date().toISOString() })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditing(null);
+      setDraft("");
+      qc.invalidateQueries({ queryKey: key });
+    },
+  });
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from("messages")
+        .update({
+          body: "",
+          deleted_at: new Date().toISOString(),
+          media_path: null,
+          media_type: null,
+          media_name: null,
+        })
+        .eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setMenu(null);
+      qc.invalidateQueries({ queryKey: key });
+    },
+  });
+  const react = useMutation({
+    mutationFn: async ({ id, emoji }: { id: string; emoji: string }) => {
+      const existing = reactions.find(
+        (r) => r.message_id === id && r.user_id === userId && r.emoji === emoji,
+      );
+      const result = existing
+        ? await supabase.from("message_reactions").delete().eq("id", existing.id)
+        : await supabase
+            .from("message_reactions")
+            .insert({ message_id: id, user_id: userId, emoji });
+      if (result.error) throw result.error;
+    },
+    onSuccess: () => {
+      setPicker(null);
+      qc.invalidateQueries({ queryKey: reactionsKey });
+    },
+  });
+  const upload = async (file: File) => {
+    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
+      toast.error("Choose a photo or video");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      toast.error("Keep media under 15 MB");
+      return;
+    }
+    try {
+      const ext = file.name.split(".").pop() ?? "bin";
+      const path = `${pairId}/${userId}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from("chat-media").upload(path, file);
+      if (error) throw error;
+      await send.mutateAsync({
+        body: "",
+        replyTo: replying?.id ?? null,
+        mediaPath: path,
+        mediaType: file.type,
+        mediaName: file.name,
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Upload failed");
+    }
+  };
+  const startVoice = async () => {
+    if (recording) {
+      mediaRef.current?.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error("Voice recording isn't supported here");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const rec = new MediaRecorder(stream);
+      chunks.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size) chunks.current.push(e.data);
+      };
+      rec.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
+        const path = `${pairId}/${userId}/${crypto.randomUUID()}.webm`;
+        const { error } = await supabase.storage
+          .from("chat-media")
+          .upload(path, blob, { contentType: blob.type });
+        if (error) {
+          toast.error(error.message);
+          return;
+        }
+        await send.mutateAsync({
+          body: "",
+          replyTo: replying?.id ?? null,
+          mediaPath: path,
+          mediaType: blob.type,
+          mediaName: "voice message",
+        });
+        setRecording(false);
+      };
+      mediaRef.current = rec;
+      rec.start();
+      setRecording(true);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Microphone permission denied");
+      setRecording(false);
+    }
+  };
   const submit = () => {
     const body = draft.trim();
-    if (!body || send.isPending) return;
-    send.mutate(body);
+    if (!body) return;
+    if (editing) edit.mutate({ id: editing.id, body });
+    else
+      send.mutate({
+        body,
+        replyTo: replying?.id ?? null,
+        mediaPath: null,
+        mediaType: null,
+        mediaName: null,
+      });
   };
-
+  const broadcastTyping = (value: string) => {
+    setDraft(value);
+    void chatChannel.current?.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { userId, typing: !!value },
+    });
+  };
+  const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
   return (
     <div className="flex min-h-screen flex-col paper-grain bg-paper text-ink text-sm">
       <div className="mx-auto flex w-full max-w-3xl grow flex-col">
         <header className="flex items-center justify-between px-5 pb-4 pt-6">
           <Link
             to="/"
-            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft transition-colors hover:text-terra"
+            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
           >
             <ArrowLeft className="size-3" /> home
           </Link>
           <div className="text-right">
-            <p className="font-display text-xl italic leading-none">Chat</p>
-            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
-              {partnerName ? `with ${partnerName}` : "just two of us"}
+            <p className="font-display text-xl italic leading-none">{partnerName}</p>
+            <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
+              <span className={`size-1.5 rounded-full ${online ? "bg-terra" : "bg-line"}`} />
+              {online ? "active now" : typing ? "typing…" : "just two of us"}
             </p>
           </div>
         </header>
-
         <div className="grow px-4 pb-4">
           {isLoading ? (
             <p className="mt-10 text-center font-display text-lg italic text-ink-soft">
@@ -189,9 +422,13 @@ function Chat({
             <div className="flex flex-col gap-2">
               {messages.map((m, i) => {
                 const prev = messages[i - 1];
+                const mine = m.sender_id === userId;
                 const showDate =
                   !prev || !isSameDay(new Date(prev.created_at), new Date(m.created_at));
-                const mine = m.sender_id === userId;
+                const rr = reactions.filter((r) => r.message_id === m.id);
+                const seen =
+                  mine && reads.some((r) => r.message_id === m.id && r.user_id !== userId);
+                const quoted = m.reply_to_id ? messages.find((x) => x.id === m.reply_to_id) : null;
                 return (
                   <div key={m.id}>
                     {showDate && (
@@ -200,62 +437,213 @@ function Chat({
                       </p>
                     )}
                     <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                      <div
-                        className={`max-w-[78%] rounded-[22px] px-4 py-2.5 ring-1 ring-cream/50 ${
-                          mine ? "bg-rose/45" : "bg-sage/35"
-                        }`}
-                      >
-                        <p className="whitespace-pre-wrap break-words leading-relaxed">{m.body}</p>
-                        <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
-                          {format(new Date(m.created_at), "h:mm a")}
-                        </p>
+                      <div className="relative max-w-[82%]">
+                        {quoted && (
+                          <div className="mb-1 rounded-xl bg-cream/55 px-3 py-2 text-xs ring-1 ring-line">
+                            <span className={mono}>replying to</span>
+                            <p className="mt-1 truncate">{replyText(quoted)}</p>
+                          </div>
+                        )}
+                        <div
+                          className={`rounded-[22px] px-4 py-2.5 ring-1 ring-cream/50 ${mine ? "bg-rose/45" : "bg-sage/35"}`}
+                        >
+                          {m.deleted_at ? (
+                            <p className="italic text-ink-soft">This message was deleted.</p>
+                          ) : m.media_path ? (
+                            <MediaBubble m={m} />
+                          ) : (
+                            <p className="whitespace-pre-wrap break-words leading-relaxed">
+                              {m.body}
+                            </p>
+                          )}{" "}
+                          {!m.deleted_at && (
+                            <div className="mt-1 flex items-center justify-end gap-1.5">
+                              <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
+                                {format(new Date(m.created_at), "h:mm a")}
+                                {m.edited_at ? " · edited" : ""}
+                              </span>
+                              {mine &&
+                                (seen ? (
+                                  <CheckCheck className="size-3 text-terra" />
+                                ) : (
+                                  <Check className="size-3 text-ink-soft" />
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                        {rr.length > 0 && (
+                          <div className="absolute -bottom-3 left-3 flex rounded-full bg-cream px-1.5 py-0.5 shadow-sm ring-1 ring-line">
+                            {rr.map((r) => (
+                              <button
+                                key={r.id}
+                                onClick={() => react.mutate({ id: m.id, emoji: r.emoji })}
+                                className="text-xs"
+                              >
+                                {r.emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className="mt-1 flex items-center gap-1">
+                          <button
+                            onClick={() => setReplying(m)}
+                            className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                          >
+                            <Reply className="size-3" />
+                          </button>
+                          <button
+                            onClick={() => setPicker(picker === m.id ? null : m.id)}
+                            className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                          >
+                            <Smile className="size-3" />
+                          </button>
+                          {mine && !m.deleted_at && (
+                            <button
+                              onClick={() => setMenu(menu === m.id ? null : m.id)}
+                              className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                            >
+                              <MoreHorizontal className="size-3" />
+                            </button>
+                          )}
+                        </div>
+                        {picker === m.id && (
+                          <div className="absolute z-20 mt-1 flex gap-1 rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line">
+                            {emojis.map((e) => (
+                              <button
+                                key={e}
+                                onClick={() => react.mutate({ id: m.id, emoji: e })}
+                                className="rounded-full p-1 text-sm hover:bg-paper"
+                              >
+                                {e}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {menu === m.id && (
+                          <div className="absolute right-0 z-20 mt-1 w-32 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
+                            <button
+                              onClick={() => {
+                                setEditing(m);
+                                setDraft(m.body);
+                                setMenu(null);
+                              }}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              <Pencil className="size-3" /> Edit
+                            </button>
+                            <button
+                              onClick={() => remove.mutate(m.id)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"
+                            >
+                              <Trash2 className="size-3" /> Delete
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
                 );
               })}
-              {send.isPending && (
-                <div className="flex justify-end">
-                  <div className="max-w-[78%] rounded-[22px] bg-rose/25 px-4 py-2.5 ring-1 ring-cream/40">
-                    <p className="whitespace-pre-wrap break-words leading-relaxed text-ink-soft">
-                      {send.variables}
-                    </p>
-                    <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft">
-                      sending…
-                    </p>
-                  </div>
-                </div>
-              )}
             </div>
           )}
-          <div ref={bottomRef} />
+          <div ref={bottom} />
         </div>
-
         <div className="sticky bottom-0 bg-paper/90 px-4 pb-5 pt-3 backdrop-blur-[2px]">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-            className="flex items-end gap-2"
-          >
+          {replying && (
+            <div className="mb-2 flex items-center justify-between rounded-2xl bg-cream/65 px-3 py-2 ring-1 ring-line">
+              <div className="min-w-0">
+                <p className={mono}>
+                  replying to {replying.sender_id === userId ? "yourself" : partnerName}
+                </p>
+                <p className="truncate font-display italic">{replyText(replying)}</p>
+              </div>
+              <button onClick={() => setReplying(null)}>
+                <X className="size-4 text-ink-soft" />
+              </button>
+            </div>
+          )}
+          {editing && (
+            <div className="mb-2 flex items-center justify-between rounded-2xl bg-cream/65 px-3 py-2 ring-1 ring-line">
+              <p className={mono}>editing message</p>
+              <button
+                onClick={() => {
+                  setEditing(null);
+                  setDraft("");
+                }}
+              >
+                <X className="size-4 text-ink-soft" />
+              </button>
+            </div>
+          )}
+          <div className="flex items-end gap-2">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              className="rounded-2xl bg-cream/60 p-3 ring-1 ring-cream/50 hover:bg-cream"
+            >
+              <Paperclip className="size-4 text-ink-soft" />
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void upload(f);
+                e.target.value = "";
+              }}
+            />
             <input
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Write something to them…"
+              onChange={(e) => broadcastTyping(e.target.value)}
+              placeholder={recording ? "Recording voice…" : "Write something to them…"}
+              disabled={recording}
               className="grow rounded-2xl bg-cream/60 px-4 py-3 font-display text-base italic outline-none ring-1 ring-cream/50 placeholder:text-ink-soft focus:bg-cream/80"
             />
             <button
-              type="submit"
-              disabled={!draft.trim() || send.isPending}
-              aria-label="Send message"
-              className="rounded-2xl bg-butter/80 p-3 ring-1 ring-cream/60 transition-colors hover:bg-butter disabled:opacity-45"
+              type="button"
+              onClick={() => void startVoice()}
+              className={`rounded-2xl p-3 ring-1 ring-cream/60 ${recording ? "bg-terra text-paper" : "bg-cream/60 text-ink-soft"}`}
+            >
+              <Mic className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={submit}
+              disabled={!draft.trim() || send.isPending || edit.isPending}
+              className="rounded-2xl bg-butter/80 p-3 ring-1 ring-cream/60 hover:bg-butter disabled:opacity-45"
             >
               <Send className="size-4 text-ink-soft" />
             </button>
-          </form>
+          </div>
+          <p className="mt-2 text-center font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">
+            photos · videos · voice · replies · reactions · edit · delete · seen
+          </p>
         </div>
       </div>
     </div>
   );
+}
+function MediaBubble({ m }: { m: Message }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!m.media_path) return;
+    supabase.storage
+      .from("chat-media")
+      .createSignedUrl(m.media_path, 60 * 60)
+      .then(({ data }) => setUrl(data?.signedUrl ?? null));
+  }, [m.media_path]);
+  if (!url) return <p className="italic text-ink-soft">Loading media…</p>;
+  if (m.media_type?.startsWith("image/"))
+    return (
+      <img
+        src={url}
+        alt={m.media_name ?? "Shared photo"}
+        className="max-h-80 max-w-full rounded-xl object-cover"
+      />
+    );
+  if (m.media_type?.startsWith("video/"))
+    return <video src={url} controls playsInline className="max-h-80 max-w-full rounded-xl" />;
+  return <audio src={url} controls className="max-w-full" />;
 }

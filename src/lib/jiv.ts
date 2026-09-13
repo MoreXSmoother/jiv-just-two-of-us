@@ -5,6 +5,7 @@ export type Profile = {
   display_name: string;
   avatar_url: string | null;
   pair_id: string | null;
+  gender: string | null;
 };
 
 export type Pair = {
@@ -81,7 +82,7 @@ export function todayUtc(): string {
 export async function fetchHome(userId: string) {
   const { data: me, error: meErr } = await supabase
     .from("profiles")
-    .select("id, display_name, avatar_url, pair_id")
+    .select("id, display_name, avatar_url, pair_id, gender")
     .eq("id", userId)
     .maybeSingle();
   if (meErr) throw meErr;
@@ -99,11 +100,16 @@ export async function fetchHome(userId: string) {
       .single(),
     supabase
       .from("profiles")
-      .select("id, display_name, avatar_url, pair_id")
+      .select("id, display_name, avatar_url, pair_id, gender")
       .eq("pair_id", pairId)
       .neq("id", userId)
       .maybeSingle(),
-    supabase.from("notes").select("*").eq("pair_id", pairId).order("created_at", { ascending: false }).limit(20),
+    supabase
+      .from("notes")
+      .select("*")
+      .eq("pair_id", pairId)
+      .order("created_at", { ascending: false })
+      .limit(20),
     supabase.from("moods").select("*").eq("pair_id", pairId).eq("day", todayUtc()),
     supabase
       .from("memories")
@@ -116,11 +122,16 @@ export async function fetchHome(userId: string) {
   if (pairRes.error) throw pairRes.error;
 
   // Sign private photo paths so the two partners can view them.
-  const memories = ((memoriesRes.data ?? []) as Memory[]).map((m) => ({ ...m, photo_url: null as string | null }));
+  const memories = ((memoriesRes.data ?? []) as Memory[]).map((m) => ({
+    ...m,
+    photo_url: null as string | null,
+  }));
   await Promise.all(
     memories.map(async (m) => {
       if (!m.photo_path) return;
-      const { data } = await supabase.storage.from("memories").createSignedUrl(m.photo_path, 60 * 60);
+      const { data } = await supabase.storage
+        .from("memories")
+        .createSignedUrl(m.photo_path, 60 * 60);
       m.photo_url = data?.signedUrl ?? null;
     }),
   );

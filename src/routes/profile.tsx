@@ -2,12 +2,20 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Camera, HeartCrack, LogOut, ShieldAlert } from "lucide-react";
+import {
+  ArrowLeft,
+  Camera,
+  ChevronDown,
+  HeartCrack,
+  LogOut,
+  ShieldAlert,
+  Trash2,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { JivLogo } from "@/components/jiv-logo";
-import partnerFallback from "@/assets/partner-portrait.jpg";
+import { DefaultAvatar } from "@/components/default-avatar";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -15,7 +23,10 @@ export const Route = createFileRoute("/profile")({
       { title: "Your page — Jiv" },
       { name: "description", content: "Your name, photo, birthday and account settings in Jiv." },
       { property: "og:title", content: "Your page — Jiv" },
-      { property: "og:description", content: "Your name, photo, birthday and account settings in Jiv." },
+      {
+        property: "og:description",
+        content: "Your name, photo, birthday and account settings in Jiv.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -95,7 +106,9 @@ function ProfilePage() {
       if (file.size > 5 * 1024 * 1024) throw new Error("Please choose an image under 5 MB.");
       const ext = file.name.split(".").pop() ?? "jpg";
       const path = `${userId}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from("avatars").upload(path, file, { upsert: true });
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true });
       if (upErr) throw upErr;
       const { data: signed, error: sErr } = await supabase.storage
         .from("avatars")
@@ -110,6 +123,21 @@ function ProfilePage() {
     onSuccess: () => {
       refresh();
       toast.success("New photo tucked in");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  const removePhoto = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ avatar_url: null })
+        .eq("id", userId!);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      refresh();
+      toast.success("Photo removed — your default avatar is back");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -180,22 +208,41 @@ function ProfilePage() {
           <div className={`${card} bg-rose/30`}>
             <p className={mono}>who you are</p>
             <div className="mt-4 flex items-center gap-4">
-              <button
-                onClick={() => fileRef.current?.click()}
-                className="relative shrink-0 rounded-full"
-                aria-label="Change profile photo"
-              >
-                <img
-                  src={profile.avatar_url ?? partnerFallback}
-                  alt="Your profile"
-                  width={512}
-                  height={512}
-                  className="size-20 rounded-full object-cover outline-1 -outline-offset-1 outline-ink/5"
-                />
-                <span className="absolute -bottom-1 -right-1 rounded-full bg-cream p-1.5 ring-1 ring-line">
+              <div className="relative shrink-0">
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  className="size-20 overflow-hidden rounded-full outline-1 -outline-offset-1 outline-ink/5"
+                  aria-label="Change profile photo"
+                >
+                  {profile.avatar_url ? (
+                    <img
+                      src={profile.avatar_url}
+                      alt="Your profile"
+                      width={512}
+                      height={512}
+                      className="size-full object-cover"
+                    />
+                  ) : (
+                    <DefaultAvatar gender={profile.gender} />
+                  )}
+                </button>
+                <button
+                  onClick={() => fileRef.current?.click()}
+                  className="absolute -bottom-1 -right-1 rounded-full bg-cream p-1.5 ring-1 ring-line"
+                  aria-label="Change profile photo"
+                >
                   <Camera className="size-3.5 text-ink-soft" />
-                </span>
-              </button>
+                </button>
+                {profile.avatar_url && (
+                  <button
+                    onClick={() => removePhoto.mutate()}
+                    className="absolute -left-1 -bottom-1 rounded-full bg-cream p-1.5 text-terra ring-1 ring-line"
+                    aria-label="Remove profile photo"
+                  >
+                    <Trash2 className="size-3" />
+                  </button>
+                )}
+              </div>
               <input
                 ref={fileRef}
                 type="file"
@@ -209,7 +256,9 @@ function ProfilePage() {
               />
               <div className="min-w-0">
                 <p className="font-display text-xl italic leading-tight">{profile.display_name}</p>
-                <p className="mt-1 break-all font-mono text-[10px] text-ink-soft">{session?.user.email}</p>
+                <p className="mt-1 break-all font-mono text-[10px] text-ink-soft">
+                  {session?.user.email}
+                </p>
                 {uploadPhoto.isPending && (
                   <p className="mt-1 font-display text-sm italic text-ink-soft">tucking it in…</p>
                 )}
@@ -219,7 +268,11 @@ function ProfilePage() {
             <div className="mt-5 space-y-3">
               <div>
                 <p className={mono}>your name</p>
-                <input className={`${input} mt-1.5`} value={name} onChange={(e) => setName(e.target.value)} />
+                <input
+                  className={`${input} mt-1.5`}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
               </div>
               <div>
                 <p className={mono}>your birthday</p>
@@ -230,29 +283,25 @@ function ProfilePage() {
                   onChange={(e) => setBirthday(e.target.value)}
                 />
               </div>
-              <div>
+              <div className="flex items-center justify-between gap-3">
                 <p className={mono}>you are</p>
-                <div className="mt-1.5 flex gap-2">
-                  {(["female", "male"] as const).map((g) => (
-                    <button
-                      key={g}
-                      type="button"
-                      onClick={() => saveProfile.mutate({ gender: g })}
-                      className={`grow rounded-2xl py-2.5 text-sm ring-1 transition-colors ${
-                        profile.gender === g
-                          ? "bg-butter/80 font-semibold ring-cream/60"
-                          : "bg-paper/70 font-medium ring-line hover:bg-cream/70"
-                      }`}
-                    >
-                      {g}
-                    </button>
-                  ))}
+                <div className="relative">
+                  <select
+                    value={profile.gender ?? ""}
+                    onChange={(e) => saveProfile.mutate({ gender: e.target.value || null })}
+                    className="appearance-none rounded-full bg-paper/70 py-2 pl-4 pr-9 text-xs font-medium capitalize ring-1 ring-line outline-none focus:ring-terra"
+                    aria-label="Choose gender"
+                  >
+                    <option value="">Choose</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-3 -translate-y-1/2 text-ink-soft" />
                 </div>
-                <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-ink-soft">
-                  you can change this any time — it only decides whether the cycle page is yours to
-                  keep
-                </p>
               </div>
+              <p className="-mt-1 font-mono text-[10px] leading-relaxed text-ink-soft">
+                This also chooses your default avatar when you remove your photo.
+              </p>
               <button
                 onClick={() =>
                   saveProfile.mutate({
@@ -349,7 +398,8 @@ function ProfilePage() {
                       Step out of this shared space?
                     </p>
                     <p className="mt-1 font-mono text-[10px] leading-relaxed text-ink-soft">
-                      your account and everything you wrote stays — you simply won't be connected any more
+                      your account and everything you wrote stays — you simply won't be connected
+                      any more
                     </p>
                     <div className="mt-3 flex gap-2">
                       <button
@@ -385,8 +435,8 @@ function ProfilePage() {
                     This closes your account for good.
                   </p>
                   <p className="mt-1 font-mono text-[10px] leading-relaxed text-ink-soft">
-                    your notes, moods and the memories you added are removed — your person keeps their own
-                    account. type DELETE to confirm.
+                    your notes, moods and the memories you added are removed — your person keeps
+                    their own account. type DELETE to confirm.
                   </p>
                   <input
                     className={`${input} mt-3`}
