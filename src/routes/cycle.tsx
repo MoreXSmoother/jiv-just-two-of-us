@@ -99,27 +99,23 @@ function CyclePage() {
     enabled: !!userId,
     queryFn: async () => {
       const [entriesRes, settingsRes, partnerRes, meRes] = await Promise.all([
-        supabase
-          .from("cycle_entries")
-          .select("*")
-          .order("start_date", { ascending: false }),
+        supabase.from("cycle_entries").select("*").order("start_date", { ascending: false }),
         supabase.from("cycle_settings").select("*").eq("user_id", userId!).maybeSingle(),
         supabase.rpc("partner_cycle_summary"),
         supabase.from("profiles").select("gender").eq("id", userId!).maybeSingle(),
       ]);
       if (entriesRes.error) throw entriesRes.error;
       if (settingsRes.error) throw settingsRes.error;
-      const settings =
-        (settingsRes.data as Settings | null) ?? {
-          user_id: userId!,
-          cycle_length: 28,
-          period_length: 5,
-          share_with_partner: false,
-          reminder_enabled: false,
-          checkin_snoozed_on: null,
-          checkin_answered_on: null,
-          estimate_delayed_from: null,
-        };
+      const settings = (settingsRes.data as Settings | null) ?? {
+        user_id: userId!,
+        cycle_length: 28,
+        period_length: 5,
+        share_with_partner: false,
+        reminder_enabled: false,
+        checkin_snoozed_on: null,
+        checkin_answered_on: null,
+        estimate_delayed_from: null,
+      };
       return {
         entries: (entriesRes.data ?? []) as Entry[],
         settings,
@@ -133,13 +129,25 @@ function CyclePage() {
 
   const saveSettings = useMutation({
     mutationFn: async (patch: Partial<Settings>) => {
-      if (patch.cycle_length !== undefined &&
-          (!Number.isInteger(patch.cycle_length) || patch.cycle_length < MIN_CYCLE_LENGTH || patch.cycle_length > MAX_CYCLE_LENGTH)) {
-        throw new Error(`Cycle length must be between ${MIN_CYCLE_LENGTH} and ${MAX_CYCLE_LENGTH} days`);
+      if (
+        patch.cycle_length !== undefined &&
+        (!Number.isInteger(patch.cycle_length) ||
+          patch.cycle_length < MIN_CYCLE_LENGTH ||
+          patch.cycle_length > MAX_CYCLE_LENGTH)
+      ) {
+        throw new Error(
+          `Cycle length must be between ${MIN_CYCLE_LENGTH} and ${MAX_CYCLE_LENGTH} days`,
+        );
       }
-      if (patch.period_length !== undefined &&
-          (!Number.isInteger(patch.period_length) || patch.period_length < MIN_PERIOD_LENGTH || patch.period_length > MAX_PERIOD_LENGTH)) {
-        throw new Error(`Bleeding duration must be between ${MIN_PERIOD_LENGTH} and ${MAX_PERIOD_LENGTH} days`);
+      if (
+        patch.period_length !== undefined &&
+        (!Number.isInteger(patch.period_length) ||
+          patch.period_length < MIN_PERIOD_LENGTH ||
+          patch.period_length > MAX_PERIOD_LENGTH)
+      ) {
+        throw new Error(
+          `Bleeding duration must be between ${MIN_PERIOD_LENGTH} and ${MAX_PERIOD_LENGTH} days`,
+        );
       }
       const { error } = await supabase
         .from("cycle_settings")
@@ -178,18 +186,16 @@ function CyclePage() {
         .from("cycle_entries")
         .insert({ user_id: userId!, start_date: today, symptoms: [] });
       if (error) throw error;
-      const { error: sErr } = await supabase
-        .from("cycle_settings")
-        .upsert(
-          {
-            ...data!.settings,
-            user_id: userId!,
-            checkin_answered_on: today,
-            checkin_snoozed_on: null,
-            estimate_delayed_from: null,
-          },
-          { onConflict: "user_id" },
-        );
+      const { error: sErr } = await supabase.from("cycle_settings").upsert(
+        {
+          ...data!.settings,
+          user_id: userId!,
+          checkin_answered_on: today,
+          checkin_snoozed_on: null,
+          estimate_delayed_from: null,
+        },
+        { onConflict: "user_id" },
+      );
       if (sErr) throw sErr;
     },
     onSuccess: () => {
@@ -201,7 +207,6 @@ function CyclePage() {
 
   const [editing, setEditing] = useState<Entry | null>(null);
   const [open, setOpen] = useState(false);
-
 
   // Gentle reminder check on open.
   useEffect(() => {
@@ -228,6 +233,35 @@ function CyclePage() {
     : null;
   const daysAway = estimatedNext ? differenceInCalendarDays(estimatedNext, new Date()) : null;
 
+  const completedEntries = entries.filter((e) => e.end_date);
+  const cycleGaps = entries
+    .slice(0, -1)
+    .map(
+      (e, i) =>
+        differenceInCalendarDays(parseISO(entries[i + 1].start_date), parseISO(e.start_date)) * -1,
+    )
+    .filter((days) => days > 0);
+  const averageCycle = cycleGaps.length
+    ? Math.round(cycleGaps.reduce((sum, days) => sum + days, 0) / cycleGaps.length)
+    : null;
+  const bleedingLengths = completedEntries.map(
+    (e) => differenceInCalendarDays(parseISO(e.end_date!), parseISO(e.start_date)) + 1,
+  );
+  const averageBleeding = bleedingLengths.length
+    ? Math.round(
+        (bleedingLengths.reduce((sum, days) => sum + days, 0) / bleedingLengths.length) * 10,
+      ) / 10
+    : null;
+  const cycleRange = cycleGaps.length > 1 ? Math.max(...cycleGaps) - Math.min(...cycleGaps) : null;
+  const rhythm =
+    cycleRange === null
+      ? "more history will show your rhythm"
+      : cycleRange <= 3
+        ? "fairly steady lately"
+        : cycleRange <= 7
+          ? "a little variable lately"
+          : "quite variable lately";
+
   const today = todayUtc();
   const estimateIso = estimatedNext ? format(estimatedNext, "yyyy-MM-dd") : null;
   const later = !!estimateIso && today > estimateIso;
@@ -238,7 +272,6 @@ function CyclePage() {
     settings.checkin_answered_on !== today &&
     !entries.some((e) => e.start_date >= estimateIso);
   const delayedNoted = !!estimateIso && settings.estimate_delayed_from === estimateIso && later;
-
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
@@ -319,7 +352,9 @@ function CyclePage() {
                   around {format(estimatedNext, "EEEE, MMMM d")}
                 </p>
                 <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft">
-                  {daysAway !== null && daysAway >= 0 ? `in about ${daysAway} days` : "expected already"}
+                  {daysAway !== null && daysAway >= 0
+                    ? `in about ${daysAway} days`
+                    : "expected already"}
                 </p>
               </>
             ) : (
@@ -334,8 +369,47 @@ function CyclePage() {
           </div>
         </section>
 
-        {/* Cycle length + sharing */}
+        {/* Rhythm snapshot */}
         <section className="rise mt-4 px-4 [animation-delay:180ms]">
+          <div className="card-tint rounded-[28px] bg-cream/55 p-5 ring-1 ring-cream/50">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className={mono}>your rhythm</p>
+                <p className="mt-2 font-display text-lg italic">{rhythm}</p>
+              </div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
+                {entries.length} {entries.length === 1 ? "period" : "periods"} noted
+              </p>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="rounded-2xl bg-rose/25 p-3">
+                <p className={mono}>average cycle</p>
+                <p className="mt-1 font-display text-xl italic">
+                  {averageCycle ? `${averageCycle} days` : "—"}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-butter/35 p-3">
+                <p className={mono}>average bleeding</p>
+                <p className="mt-1 font-display text-xl italic">
+                  {averageBleeding ? `${averageBleeding} days` : "—"}
+                </p>
+              </div>
+              <div className="col-span-2 rounded-2xl bg-sage/25 p-3 sm:col-span-1">
+                <p className={mono}>based on</p>
+                <p className="mt-1 font-display text-xl italic">
+                  {cycleGaps.length ? `${cycleGaps.length} gaps` : "1 entry"}
+                </p>
+              </div>
+            </div>
+            <p className="mt-3 font-mono text-[10px] leading-relaxed tracking-[0.06em] text-ink-soft">
+              A simple look at what you've logged — not a diagnosis or prediction. More entries make
+              the snapshot more useful.
+            </p>
+          </div>
+        </section>
+
+        {/* Cycle length + sharing */}
+        <section className="rise mt-4 px-4 [animation-delay:220ms]">
           <div className="card-tint space-y-4 rounded-[28px] bg-sage/30 p-5">
             <div>
               <p className={mono}>your usual cycle</p>
@@ -350,7 +424,9 @@ function CyclePage() {
                   }
                   className={inputCls + " max-w-24"}
                 />
-                <span className="font-display text-base italic text-ink-soft">days between periods</span>
+                <span className="font-display text-base italic text-ink-soft">
+                  days between periods
+                </span>
               </div>
               <div className="mt-2 flex items-center gap-3">
                 <input
@@ -363,7 +439,9 @@ function CyclePage() {
                   }
                   className={inputCls + " max-w-24"}
                 />
-                <span className="font-display text-base italic text-ink-soft">days of bleeding</span>
+                <span className="font-display text-base italic text-ink-soft">
+                  days of bleeding
+                </span>
               </div>
             </div>
 
@@ -402,7 +480,7 @@ function CyclePage() {
 
         {/* Partner's shared summary */}
         {partner && (
-          <section className="rise mt-4 px-4 [animation-delay:220ms]">
+          <section className="rise mt-4 px-4 [animation-delay:280ms]">
             <div className="card-tint rounded-[28px] bg-cream/50 p-5">
               <p className={mono}>shared with you</p>
               <p className="mt-2 font-display text-lg italic leading-snug">
@@ -421,7 +499,7 @@ function CyclePage() {
         )}
 
         {/* History */}
-        <section className="rise mt-6 px-4 [animation-delay:280ms]">
+        <section className="rise mt-6 px-4 [animation-delay:340ms]">
           <p className="font-display text-xl italic">History</p>
           <div className="mt-3 space-y-3">
             {entries.length === 0 && (
@@ -436,6 +514,11 @@ function CyclePage() {
                     <p className="font-display text-base italic">
                       {format(parseISO(e.start_date), "MMMM d, yyyy")}
                       {e.end_date ? ` – ${format(parseISO(e.end_date), "MMMM d")}` : ""}
+                    </p>
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-soft">
+                      {e.end_date
+                        ? `${differenceInCalendarDays(parseISO(e.end_date), parseISO(e.start_date)) + 1} days recorded`
+                        : "still open"}
                     </p>
                     {e.symptoms.length > 0 && (
                       <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft">
