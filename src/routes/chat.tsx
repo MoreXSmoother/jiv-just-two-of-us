@@ -475,7 +475,7 @@ function Chat({
                 return (
                   <div key={m.id}>
                     {showDate && (
-                      <p className={`${mono} my-4 text-center`}>
+                      <p className={`${mono} my-2.5 text-center`}>
                         {format(new Date(m.created_at), "EEEE, MMMM d")}
                       </p>
                     )}
@@ -515,7 +515,7 @@ function Chat({
                           )}
                         </div>
                         {rr.length > 0 && (
-                          <div className="absolute -bottom-3 left-3 flex rounded-full bg-cream px-1.5 py-0.5 shadow-sm ring-1 ring-line">
+                          <div className="absolute -bottom-2 left-3 flex rounded-full bg-cream px-1.5 py-0.5 shadow-sm ring-1 ring-line">
                             {rr.map((r) => (
                               <button
                                 key={r.id}
@@ -527,23 +527,23 @@ function Chat({
                             ))}
                           </div>
                         )}
-                        <div className="mt-1 flex items-center gap-1">
+                        <div className="mt-0.5 flex items-center gap-0.5">
                           <button
                             onClick={() => setReplying(m)}
-                            className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                            className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
                           >
                             <Reply className="size-3" />
                           </button>
                           <button
                             onClick={() => setPicker(picker === m.id ? null : m.id)}
-                            className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                            className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
                           >
                             <Smile className="size-3" />
                           </button>
                           {mine && !m.deleted_at && (
                             <button
                               onClick={() => setMenu(menu === m.id ? null : m.id)}
-                              className="rounded-full p-1 text-ink-soft hover:bg-cream"
+                              className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
                             >
                               <MoreHorizontal className="size-3" />
                             </button>
