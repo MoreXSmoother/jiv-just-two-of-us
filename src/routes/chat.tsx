@@ -118,6 +118,8 @@ function Chat({
   >("sleeping");
   const dollMomentTimer = useRef<number | undefined>(undefined);
   const partnerOnlineRef = useRef(false);
+  const partnerPresenceRef = useRef(false);
+  const lastPartnerActivityAt = useRef(0);
   const typingRef = useRef(false);
   const partnerOfflineTimer = useRef<number | undefined>(undefined);
   const typingStopTimer = useRef<number | undefined>(undefined);
@@ -245,40 +247,34 @@ function Chat({
             string,
             Array<{ userId?: string; online?: boolean; dollId?: number; gender?: string | null }>
           >;
-          const partner = Object.values(state)
-            .flat()
-            .find((presence) => presence.userId && presence.userId !== userId);
-          const isOnline = !!partner;
+          const partnerEntry = Object.entries(state).find(([key]) => key !== userId);
+          const partner = partnerEntry?.[1]?.[0];
+          const isOnline = Boolean(partnerEntry);
+          partnerPresenceRef.current = isOnline;
           partnerOnlineRef.current = isOnline;
           setOnline(isOnline);
           if (partner?.dollId) setPartnerDoll(partner.dollId);
           if (partner?.gender) setPartnerGenderLive(partner.gender);
           if (!typingRef.current) setDollMoment(isOnline ? "online" : "sleeping");
         })
-        .on("presence", { event: "join" }, ({ newPresences }) => {
-          const partnerJoined = newPresences?.some((presence) => {
-            const id = (presence as { userId?: string }).userId;
-            return !!id && id !== userId;
-          });
-          if (partnerJoined) {
+        .on("presence", { event: "join" }, ({ key }) => {
+          if (key !== userId) {
+            partnerPresenceRef.current = true;
             partnerOnlineRef.current = true;
             setOnline(true);
             if (!typingRef.current) setDollMoment("online");
           }
         })
-        .on("presence", { event: "leave" }, ({ leftPresences }) => {
-          const partnerLeft = leftPresences?.some((presence) => {
-            const id = (presence as { userId?: string }).userId;
-            return !!id && id !== userId;
-          });
-          if (partnerLeft) {
+        .on("presence", { event: "leave" }, ({ key }) => {
+          if (key !== userId) {
             const state = ch.presenceState() as Record<
               string,
               Array<{ userId?: string; online?: boolean; dollId?: number; gender?: string | null }>
             >;
-            const partnerStillPresent = Object.values(state)
-              .flat()
-              .some((presence) => presence.userId && presence.userId !== userId);
+            const partnerStillPresent = Object.keys(state).some(
+              (presenceKey) => presenceKey !== userId,
+            );
+            partnerPresenceRef.current = partnerStillPresent;
             partnerOnlineRef.current = partnerStillPresent;
             setOnline(partnerStillPresent);
             if (!partnerStillPresent) {
@@ -290,6 +286,7 @@ function Chat({
         })
         .on("broadcast", { event: "typing" }, ({ payload }) => {
           if (payload.userId !== userId) {
+            lastPartnerActivityAt.current = Date.now();
             partnerOnlineRef.current = true;
             setOnline(true);
             typingRef.current = !!payload.typing;
@@ -299,14 +296,18 @@ function Chat({
             partnerOfflineTimer.current = window.setTimeout(() => {
               typingRef.current = false;
               setTyping(false);
-              partnerOnlineRef.current = false;
-              setOnline(false);
-              setDollMoment("sleeping");
+              const stale = Date.now() - lastPartnerActivityAt.current >= 21000;
+              if (!partnerPresenceRef.current && stale) {
+                partnerOnlineRef.current = false;
+                setOnline(false);
+                setDollMoment("sleeping");
+              }
             }, 22000);
           }
         })
         .on("broadcast", { event: "activity" }, ({ payload }) => {
           if (payload.userId === userId) return;
+          lastPartnerActivityAt.current = Date.now();
           partnerOnlineRef.current = true;
           setOnline(true);
           const isTyping = !!payload.typing;
@@ -317,9 +318,10 @@ function Chat({
           partnerOfflineTimer.current = window.setTimeout(() => {
             typingRef.current = false;
             setTyping(false);
-            partnerOnlineRef.current = false;
-            setOnline(false);
-            setDollMoment("sleeping");
+            if (!partnerOnlineRef.current) {
+              setOnline(false);
+              setDollMoment("sleeping");
+            }
           }, 22000);
         })
         .on("broadcast", { event: "doll_changed" }, ({ payload }) => {
@@ -360,6 +362,7 @@ function Chat({
               : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
           );
           if (incoming.sender_id !== userId) {
+            lastPartnerActivityAt.current = Date.now();
             partnerOnlineRef.current = true;
             setOnline(true);
             setDollMoment("message");
@@ -367,9 +370,12 @@ function Chat({
             partnerOfflineTimer.current = window.setTimeout(() => {
               typingRef.current = false;
               setTyping(false);
-              partnerOnlineRef.current = false;
-              setOnline(false);
-              setDollMoment("sleeping");
+              const stale = Date.now() - lastPartnerActivityAt.current >= 21000;
+              if (!partnerPresenceRef.current && stale) {
+                partnerOnlineRef.current = false;
+                setOnline(false);
+                setDollMoment("sleeping");
+              }
             }, 22000);
             if (dollMomentTimer.current) window.clearTimeout(dollMomentTimer.current);
             dollMomentTimer.current = window.setTimeout(
@@ -419,7 +425,7 @@ function Chat({
             if (activityHeartbeatTimer) window.clearInterval(activityHeartbeatTimer);
             activityHeartbeatTimer = window.setInterval(() => {
               if (document.visibilityState === "visible") void announceActivity(typingRef.current);
-            }, 8000);
+            }, 5000);
             const pending = [...pendingReadBroadcast.current];
             pendingReadBroadcast.current = [];
             if (pending.length) {
@@ -743,15 +749,15 @@ function Chat({
   return (
     <div className="flex min-h-screen flex-col paper-grain bg-paper text-ink text-sm">
       <div className="mx-auto flex w-full max-w-3xl grow flex-col">
-        <header className="flex items-center justify-between px-5 pb-4 pt-6">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line/25 bg-paper/95 px-4 pb-3 pt-4 backdrop-blur-md sm:px-5 sm:pb-4 sm:pt-5">
           <Link
             to="/"
-            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
+            className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
           >
             <ArrowLeft className="size-3" /> home
           </Link>
-          <div className="flex items-center gap-3">
-            <div className="relative block">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="relative block shrink-0">
               <JivDoll
                 id={partnerDoll}
                 gender={partnerGenderLive as "male" | "female" | null}
@@ -763,21 +769,25 @@ function Chat({
                 aria-label={online ? "Online" : "Offline"}
               />
             </div>
+            <div className="min-w-0 text-right">
+              <p className="truncate font-display text-lg italic leading-none sm:text-xl">
+                {partnerName}
+              </p>
+              <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-ink-soft sm:text-[10px] sm:tracking-[0.22em]">
+                <span
+                  className={`size-1.5 shrink-0 rounded-full ${online ? "bg-terra" : "bg-line"}`}
+                />
+                {typing ? "typing…" : online ? "active now" : "sleeping"}
+              </p>
+            </div>
             <button
               type="button"
               aria-label="Search conversation"
               onClick={() => setSearchOpen((v) => !v)}
-              className={`rounded-full p-2 ring-1 ring-cream/60 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
+              className={`shrink-0 rounded-full p-2 ring-1 ring-cream/60 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
             >
               <Search className="size-3.5 text-ink-soft" />
             </button>
-            <div className="text-right">
-              <p className="font-display text-xl italic leading-none">{partnerName}</p>
-              <p className="mt-1.5 flex items-center justify-end gap-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-soft">
-                <span className={`size-1.5 rounded-full ${online ? "bg-terra" : "bg-line"}`} />
-                {typing ? "typing…" : online ? "active now" : "sleeping"}
-              </p>
-            </div>
           </div>
         </header>
         {searchOpen && (
