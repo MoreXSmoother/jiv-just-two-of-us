@@ -106,6 +106,7 @@ function Chat({
   const [online, setOnline] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const pendingReadBroadcast = useRef<string[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
@@ -183,10 +184,32 @@ function Chat({
           window.setTimeout(() => setTyping(false), 1800);
         }
       })
+      .on("broadcast", { event: "message_read" }, ({ payload }) => {
+        if (payload.userId === userId || !Array.isArray(payload.messageIds)) return;
+        const readAt = payload.readAt ?? new Date().toISOString();
+        qc.setQueryData<Read[]>(readsKey, (current = []) => {
+          const next = [...current];
+          for (const messageId of payload.messageIds as string[]) {
+            if (!next.some((r) => r.message_id === messageId && r.user_id === payload.userId)) {
+              next.push({ message_id: messageId, user_id: payload.userId, read_at: readAt });
+            }
+          }
+          return next;
+        });
+      })
       .subscribe(async (status) => {
         if (status === "SUBSCRIBED") {
           chatChannel.current = ch;
           await ch.track({ online: true });
+          const pending = [...pendingReadBroadcast.current];
+          pendingReadBroadcast.current = [];
+          if (pending.length) {
+            await ch.send({
+              type: "broadcast",
+              event: "message_read",
+              payload: { userId, messageIds: pending, readAt: new Date().toISOString() },
+            });
+          }
         }
       });
     return () => {
@@ -195,20 +218,53 @@ function Chat({
     };
   }, [pairId, userId, qc]);
   useEffect(() => {
-    if (!messages.length) return;
-    const unread = messages.filter(
-      (m) =>
-        m.sender_id !== userId && !reads.some((r) => r.message_id === m.id && r.user_id === userId),
-    );
-    if (unread.length)
-      supabase
-        .from("message_reads")
-        .upsert(
-          unread.map((m) => ({ message_id: m.id, user_id: userId })),
-          { onConflict: "message_id,user_id" },
-        )
-        .then(() => qc.invalidateQueries({ queryKey: readsKey }));
-  }, [messages, userId, reads, qc]);
+    if (!messages.length || document.visibilityState !== "visible") return;
+    const unreadIds = messages
+      .filter((m) => m.sender_id !== userId)
+      .map((m) => m.id);
+    if (!unreadIds.length) return;
+    const readAt = new Date().toISOString();
+    let cancelled = false;
+    void supabase
+      .from("message_reads")
+      .upsert(
+        unreadIds.map((message_id) => ({ message_id, user_id: userId, read_at: readAt })),
+        { onConflict: "message_id,user_id" },
+      )
+      .then(({ error }) => {
+        if (cancelled) return;
+        if (error) {
+          toast.error("Couldn't update read status");
+          return;
+        }
+        qc.setQueryData<Read[]>(readsKey, (current = []) => {
+          const next = [...current];
+          for (const messageId of unreadIds) {
+            const index = next.findIndex(
+              (r) => r.message_id === messageId && r.user_id === userId,
+            );
+            const value = { message_id: messageId, user_id: userId, read_at: readAt };
+            if (index >= 0) next[index] = value;
+            else next.push(value);
+          }
+          return next;
+        });
+        if (chatChannel.current) {
+          void chatChannel.current.send({
+            type: "broadcast",
+            event: "message_read",
+            payload: { userId, messageIds: unreadIds, readAt },
+          });
+        } else {
+          pendingReadBroadcast.current = Array.from(
+            new Set([...pendingReadBroadcast.current, ...unreadIds]),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [messages, userId, qc]);
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages.length]);
@@ -553,7 +609,7 @@ function Chat({
                           )}
                         </div>}
                         {picker === m.id && (
-                          <div className="absolute z-20 mt-1 flex gap-1 rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line">
+                          <div className={`absolute z-20 mt-1 flex max-w-[calc(100vw-2rem)] gap-1 rounded-full bg-cream p-1.5 shadow-md ring-1 ring-line ${mine ? "right-0" : "left-0"}`}>
                             {emojis.map((e) => (
                               <button
                                 key={e}
