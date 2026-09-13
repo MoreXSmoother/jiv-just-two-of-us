@@ -172,6 +172,61 @@
   .max-w-3xl { max-width: 100%; }
 }
 
+/* Keep the journal navigation together on tablet/portrait widths.
+   The desktop arrangement remains unchanged; only the header reflows when
+   the companion summary starts competing with the navigation for width. */
+@media (max-width: 1100px) {
+  .max-w-3xl > header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "logo meta"
+      "tagline meta"
+      "nav nav";
+    align-items: end;
+  }
+
+  .max-w-3xl > header > div:first-child {
+    display: contents;
+  }
+
+  .max-w-3xl > header > div:first-child > svg {
+    grid-area: logo;
+  }
+
+  .max-w-3xl > header > div:first-child > p {
+    grid-area: tagline;
+  }
+
+  .max-w-3xl > header > div:first-child > div {
+    grid-area: nav;
+    min-width: 0;
+  }
+
+  .max-w-3xl > header > div:last-child {
+    grid-area: meta;
+    align-self: start;
+  }
+}
+
+@media (max-width: 480px) {
+  .max-w-3xl > header {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "logo"
+      "tagline"
+      "meta"
+      "nav";
+    align-items: start;
+  }
+
+  .max-w-3xl > header > div:last-child {
+    justify-self: end;
+    margin-top: 0.75rem;
+    text-align: right;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .jiv-splash-logo { animation: jiv-fade-in 0.3s ease both; }
   .jiv-splash-dot { animation: none; }
