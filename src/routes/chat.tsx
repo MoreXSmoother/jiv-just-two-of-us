@@ -159,8 +159,19 @@ function Chat({
     enabled: messages.length > 0,
   });
   useEffect(() => {
-    const ch = supabase
-      .channel(`chat:${pairId}`, {
+    let disposed = false;
+    let reconnectTimer: number | undefined;
+    let fallbackTimer: number | undefined;
+    let activeChannel: RealtimeChannel | null = null;
+    const setup = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) await supabase.realtime.setAuth(session.access_token);
+      if (disposed) return;
+      if (activeChannel) {
+        await supabase.removeChannel(activeChannel);
+        activeChannel = null;
+      }
+      const ch = supabase.channel(`chat:${pairId}`, {
         config: {
           private: true,
           broadcast: { ack: true },
@@ -249,9 +260,12 @@ function Chat({
           return next;
         });
       })
-      .subscribe(async (status) => {
+      .subscribe(async (status, err) => {
         if (status === "SUBSCRIBED") {
+          activeChannel = ch;
           chatChannel.current = ch;
+          if (reconnectTimer) { window.clearTimeout(reconnectTimer); reconnectTimer = undefined; }
+          if (fallbackTimer) { window.clearInterval(fallbackTimer); fallbackTimer = undefined; }
           await ch.track({ online: true });
           const pending = [...pendingReadBroadcast.current];
           pendingReadBroadcast.current = [];
@@ -262,11 +276,28 @@ function Chat({
               payload: { userId, messageIds: pending, readAt: new Date().toISOString() },
             });
           }
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          console.error("Jiv chat realtime subscription failed", status, err);
+          chatChannel.current = null;
+          if (!disposed) {
+            if (!fallbackTimer) {
+              fallbackTimer = window.setInterval(() => {
+                void qc.invalidateQueries({ queryKey: key });
+                void qc.invalidateQueries({ queryKey: reactionsKey });
+              }, 2000);
+            }
+            reconnectTimer = window.setTimeout(() => { void setup(); }, 1500);
+          }
         }
       });
+    };
+    void setup();
     return () => {
+      disposed = true;
+      if (reconnectTimer) window.clearTimeout(reconnectTimer);
+      if (fallbackTimer) window.clearInterval(fallbackTimer);
       chatChannel.current = null;
-      supabase.removeChannel(ch);
+      if (activeChannel) void supabase.removeChannel(activeChannel);
     };
   }, [pairId, userId, qc]);
   useEffect(() => {
