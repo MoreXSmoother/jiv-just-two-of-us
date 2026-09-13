@@ -6,6 +6,7 @@ export type Profile = {
   avatar_url: string | null;
   pair_id: string | null;
   gender: string | null;
+  doll_id: number;
 };
 
 export type Pair = {
@@ -82,7 +83,7 @@ export function todayUtc(): string {
 export async function fetchHome(userId: string) {
   const { data: me, error: meErr } = await supabase
     .from("profiles")
-    .select("id, display_name, avatar_url, pair_id, gender")
+    .select("id, display_name, avatar_url, pair_id, gender, doll_id")
     .eq("id", userId)
     .maybeSingle();
   if (meErr) throw meErr;
@@ -100,7 +101,7 @@ export async function fetchHome(userId: string) {
       .single(),
     supabase
       .from("profiles")
-      .select("id, display_name, avatar_url, pair_id, gender")
+      .select("id, display_name, avatar_url, pair_id, gender, doll_id")
       .eq("pair_id", pairId)
       .neq("id", userId)
       .maybeSingle(),

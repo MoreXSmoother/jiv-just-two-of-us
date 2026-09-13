@@ -683,6 +683,7 @@ export type Database = {
           birthday: string | null;
           created_at: string;
           display_name: string;
+          doll_id: number;
           gender: string | null;
           id: string;
           notify_enabled: boolean;
@@ -694,6 +695,7 @@ export type Database = {
           birthday?: string | null;
           created_at?: string;
           display_name?: string;
+          doll_id?: number;
           gender?: string | null;
           id: string;
           notify_enabled?: boolean;
@@ -705,6 +707,7 @@ export type Database = {
           birthday?: string | null;
           created_at?: string;
           display_name?: string;
+          doll_id?: number;
           gender?: string | null;
           id?: string;
           notify_enabled?: boolean;

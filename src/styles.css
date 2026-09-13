@@ -133,8 +133,7 @@
 
 @utility card-tint {
   backdrop-filter: blur(12px);
-  box-shadow: inset 0 0 0 1px
-    color-mix(in oklab, var(--cream) 45%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--cream) 45%, transparent);
 }
 
 @utility paper-grain {
@@ -147,16 +146,14 @@
     pointer-events: none;
     opacity: 0.35;
     background-image:
-      radial-gradient(
-        color-mix(in oklab, var(--ink) 4%, transparent) 1px,
-        transparent 1px
-      ),
-      radial-gradient(
-        color-mix(in oklab, var(--ink) 3%, transparent) 1px,
-        transparent 1px
-      );
-    background-size: 22px 22px, 34px 34px;
-    background-position: 0 0, 11px 17px;
+      radial-gradient(color-mix(in oklab, var(--ink) 4%, transparent) 1px, transparent 1px),
+      radial-gradient(color-mix(in oklab, var(--ink) 3%, transparent) 1px, transparent 1px);
+    background-size:
+      22px 22px,
+      34px 34px;
+    background-position:
+      0 0,
+      11px 17px;
   }
 }
 
@@ -356,5 +353,130 @@
 
   .jiv-splash-dot {
     animation: none;
+  }
+}
+
+/* Jiv Living Dolls — tiny, soft, state-based motion. */
+@keyframes jiv-doll-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-1px) scale(1.012);
+  }
+}
+@keyframes jiv-doll-sleep {
+  0%,
+  100% {
+    transform: translateY(2px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(1px) rotate(2deg);
+  }
+}
+@keyframes jiv-doll-wake {
+  0% {
+    transform: translateY(9px) rotate(2deg) scale(0.92);
+    opacity: 0.35;
+  }
+  65% {
+    transform: translateY(-3px) rotate(-1deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes jiv-doll-type {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-1deg);
+  }
+}
+@keyframes jiv-doll-pop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes jiv-doll-pulse {
+  0%,
+  100% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.jiv-doll-body {
+  transform-origin: 60px 108px;
+}
+.jiv-doll-online {
+  transform-origin: 99px 96px;
+  animation: jiv-doll-pulse 1.8s ease-in-out infinite;
+}
+.jiv-doll-online + * {
+  pointer-events: none;
+}
+.jiv-doll-online {
+  transform-box: fill-box;
+}
+.jiv-doll-online {
+  transform-origin: center;
+}
+.jiv-doll-online {
+  animation: jiv-doll-pulse 1.8s ease-in-out infinite;
+}
+.jiv-doll-online {
+  transform-box: fill-box;
+}
+.jiv-doll-sleeping .jiv-doll-body {
+  animation: jiv-doll-sleep 3.2s ease-in-out infinite;
+}
+.jiv-doll-online .jiv-doll-body {
+  animation:
+    jiv-doll-wake 0.7s cubic-bezier(0.32, 0.72, 0, 1) both,
+    jiv-doll-breathe 3.4s ease-in-out 0.7s infinite;
+}
+.jiv-doll-typing .jiv-doll-body {
+  animation: jiv-doll-type 0.65s ease-in-out infinite;
+  transform-origin: 60px 108px;
+}
+.jiv-doll-seen .jiv-doll-body,
+.jiv-doll-message .jiv-doll-body {
+  animation: jiv-doll-breathe 2.4s ease-in-out infinite;
+}
+.jiv-doll-typing {
+  transform-origin: 89px 91px;
+  animation: jiv-doll-pop 0.28s ease-out both;
+}
+.jiv-doll-heart {
+  transform-origin: 91px 22px;
+  animation: jiv-doll-pop 0.35s ease-out both;
+}
+.jiv-doll-shadow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jiv-doll,
+  .jiv-doll * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
   }
 }

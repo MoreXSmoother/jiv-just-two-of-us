@@ -16,6 +16,7 @@ import { useSession } from "@/hooks/use-session";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { JivLogo } from "@/components/jiv-logo";
 import { DefaultAvatar } from "@/components/default-avatar";
+import { JivDoll } from "@/components/jiv-doll";
 
 export const Route = createFileRoute("/profile")({
   head: () => ({
@@ -54,7 +55,7 @@ function ProfilePage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("profiles")
-        .select("id, display_name, avatar_url, birthday, notify_enabled, pair_id, gender")
+        .select("id, display_name, avatar_url, birthday, notify_enabled, pair_id, gender, doll_id")
         .eq("id", userId!)
         .maybeSingle();
       if (error) throw error;
@@ -70,6 +71,7 @@ function ProfilePage() {
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteWord, setDeleteWord] = useState("");
+  const [dollSaving, setDollSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -89,6 +91,7 @@ function ProfilePage() {
       birthday?: string | null;
       notify_enabled?: boolean;
       gender?: string | null;
+      doll_id?: number;
     }) => {
       const { error } = await supabase.from("profiles").update(patch).eq("id", userId!);
       if (error) throw error;
@@ -314,6 +317,97 @@ function ProfilePage() {
               >
                 {saveProfile.isPending ? "Saving…" : "Save"}
               </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Jiv Doll */}
+        <section className="rise mt-4 [animation-delay:110ms]">
+          <div className={`${card} overflow-hidden bg-butter/35`}>
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <p className={mono}>your little jiv</p>
+                <h2 className="mt-1 font-display text-2xl italic leading-tight">
+                  Choose your living doll
+                </h2>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-ink-soft">
+                  Your doll comes alive for your person — awake when you are online, typing when you
+                  type, and sleepy when you leave.
+                </p>
+              </div>
+              <div className="hidden rounded-full bg-cream/70 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.18em] text-ink-soft ring-1 ring-line sm:block">
+                10 little personalities
+              </div>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((dollId) => {
+                const selected = (profile.doll_id ?? 1) === dollId;
+                const dollGender = dollId <= 5 ? "male" : "female";
+                return (
+                  <button
+                    key={dollId}
+                    type="button"
+                    disabled={dollSaving}
+                    onClick={async () => {
+                      if (selected) return;
+                      setDollSaving(true);
+                      const { error } = await supabase
+                        .from("profiles")
+                        .update({ doll_id: dollId })
+                        .eq("id", userId!);
+                      setDollSaving(false);
+                      if (error) {
+                        toast.error(error.message);
+                        return;
+                      }
+                      queryClient.setQueryData(
+                        ["profile", userId],
+                        (current: typeof profile | undefined) =>
+                          current ? { ...current, doll_id: dollId } : current,
+                      );
+                      queryClient.invalidateQueries({ queryKey: ["home", userId] });
+                      if (profile.pair_id) {
+                        const {
+                          data: { session },
+                        } = await supabase.auth.getSession();
+                        if (session?.access_token)
+                          await supabase.realtime.setAuth(session.access_token);
+                        const liveChannel = supabase.channel(`chat:${profile.pair_id}`, {
+                          config: { private: true },
+                        });
+                        await liveChannel.subscribe(async (status) => {
+                          if (status !== "SUBSCRIBED") return;
+                          await liveChannel.send({
+                            type: "broadcast",
+                            event: "doll_changed",
+                            payload: { userId, dollId, gender: profile.gender },
+                          });
+                          await supabase.removeChannel(liveChannel);
+                        });
+                      }
+                      toast.success("Your little doll is ready ♡");
+                    }}
+                    className={`group relative flex min-h-[150px] flex-col items-center justify-end rounded-[24px] p-3 transition-all duration-300 ${selected ? "bg-cream ring-2 ring-terra shadow-[0_10px_30px_rgba(85,65,55,.10)]" : "bg-paper/60 ring-1 ring-line hover:-translate-y-1 hover:bg-cream/80"}`}
+                    aria-label={`Choose doll ${dollId}`}
+                  >
+                    {selected && (
+                      <span className="absolute right-2.5 top-2.5 rounded-full bg-terra px-2 py-1 font-mono text-[8px] uppercase tracking-[.12em] text-paper">
+                        yours
+                      </span>
+                    )}
+                    <JivDoll
+                      id={dollId}
+                      gender={dollGender}
+                      state={selected ? "online" : "sleeping"}
+                      size="md"
+                      className="transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <span className="mt-1 font-display text-sm italic text-ink">
+                      {dollGender === "male" ? "boy" : "girl"} · {dollId}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </section>
