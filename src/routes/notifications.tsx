@@ -140,7 +140,7 @@ function Notifications({ pairId, userId }: { pairId: string; userId: string }) {
 
   return (
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
-      <div className="mx-auto max-w-md pb-16">
+      <div className="jiv-container pb-16">
         <header className="flex items-end justify-between px-5 pb-5 pt-6">
           <div className="rise">
             <Link to="/" className={`inline-flex items-center gap-1 ${mono} hover:text-ink`}>

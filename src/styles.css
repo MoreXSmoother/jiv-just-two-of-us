@@ -191,6 +191,48 @@
   animation: rise 0.4s ease-out both;
 }
 
+/*
+ * Responsive container widths for the Jiv journal.
+ * Phones stay narrow and intimate; tablets and desktops get
+ * progressively wider compositions with comfortable margins.
+ */
+@utility jiv-container {
+  width: 100%;
+  max-width: 28rem; /* 448px — phones */
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+@media (min-width: 640px) {
+  .jiv-container {
+    max-width: 36rem; /* 576px — large phones / small tablets portrait */
+    padding-inline: 1.5rem;
+  }
+}
+@media (min-width: 768px) {
+  .jiv-container {
+    max-width: 42rem; /* 672px — tablets portrait */
+    padding-inline: 2rem;
+  }
+}
+@media (min-width: 1024px) {
+  .jiv-container {
+    max-width: 52rem; /* 832px — tablets landscape */
+    padding-inline: 2.5rem;
+  }
+}
+@media (min-width: 1280px) {
+  .jiv-container {
+    max-width: 60rem; /* 960px — laptops */
+    padding-inline: 3rem;
+  }
+}
+@media (min-width: 1536px) {
+  .jiv-container {
+    max-width: 68rem; /* 1088px — desktops */
+    padding-inline: 3rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .jiv-splash-logo {
     animation: jiv-fade-in 0.3s ease both;
