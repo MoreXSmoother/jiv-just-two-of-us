@@ -29,6 +29,8 @@ import {
   Video,
   Download,
   FileText,
+  PhoneCall,
+  Clock3,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
@@ -159,6 +161,14 @@ function Chat({
   const [expiry, setExpiryState] = useState<ExpiryOption>(() => getExpiry(pairId));
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const pendingReadBroadcast = useRef<string[]>([]);
+  useEffect(() => {
+    const onCallBack = (event: Event) => {
+      const kind = (event as CustomEvent<{ kind?: CallKind }>).detail?.kind;
+      if (kind === "voice" || kind === "video") setCallStart({ kind, nonce: Date.now() });
+    };
+    window.addEventListener("jiv:start-call", onCallBack);
+    return () => window.removeEventListener("jiv:start-call", onCallBack);
+  }, []);
   useEffect(() => {
     const refresh = () => { setChatThemeState(getChatTheme(pairId)); setExpiryState(getExpiry(pairId)); };
     window.addEventListener("jiv:chat-preferences", refresh);
@@ -1133,6 +1143,27 @@ function Chat({
 }
 function RichMessageBubble({ message }: { message: Message }) {
   const data = message.metadata ?? {};
+  if (message.message_kind === "system" && typeof data["callKind"] === "string") {
+    const callKind = data["callKind"] === "video" ? "video" : "voice";
+    const status = typeof data["callStatus"] === "string" ? data["callStatus"] : "completed";
+    const seconds = typeof data["durationSeconds"] === "number" ? data["durationSeconds"] : 0;
+    const label = callKind === "video" ? "Video call" : "Voice call";
+    const statusLabel = status === "completed" ? (seconds > 0 ? formatCallDuration(seconds) : "Call ended") : status === "declined" ? "Declined" : status === "cancelled" ? "Cancelled" : status === "no_answer" ? "No answer" : "Missed";
+    return (
+      <div className="min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60">
+        <div className="flex items-center gap-3">
+          <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${callKind === "video" ? "bg-sage/45" : "bg-rose/45"}`}>
+            {callKind === "video" ? <Video className="size-4 text-ink-soft" /> : <PhoneCall className="size-4 text-terra" />}
+          </div>
+          <div className="min-w-0 grow">
+            <p className="font-display text-lg italic">{label}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink-soft"><Clock3 className="size-3" />{statusLabel}</p>
+          </div>
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("jiv:start-call", { detail: { kind: callKind } }))} className="rounded-full bg-cream px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.14em] ring-1 ring-line hover:bg-paper">Call back</button>
+        </div>
+      </div>
+    );
+  }
   if (message.message_kind === "gif") {
     const url = typeof data['url'] === "string" ? data['url'] : "";
     return url ? <img src={url} alt={typeof data['title'] === "string" ? data['title'] : "GIF"} className="max-h-64 max-w-full rounded-xl object-cover" loading="lazy" /> : <p className="italic text-ink-soft">GIF unavailable</p>;
@@ -1150,6 +1181,13 @@ function RichMessageBubble({ message }: { message: Message }) {
   if (message.message_kind === "file" && message.media_path) return <FileBubble message={message} />;
   if (message.media_path) return <MediaBubble m={message} />;
   return <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body || "Shared something"}</p>;
+}
+
+function formatCallDuration(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} · call ended` : `${m}:${String(sec).padStart(2, "0")}`;
 }
 
 function FileBubble({ message }: { message: Message }) {
