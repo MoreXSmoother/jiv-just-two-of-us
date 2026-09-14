@@ -445,12 +445,10 @@ function Chat({
               gender: myProfile?.gender ?? null,
             });
             const announceActivity = async (isTyping = false) => {
-              const result = await ch.send({
-                type: "broadcast",
-                event: "activity",
-                payload: { userId, typing: isTyping, activeAt: Date.now() },
+              const { error } = await supabase.rpc("broadcast_chat_activity", {
+                _typing: isTyping,
               });
-              if (result !== "ok") console.warn("Jiv doll activity broadcast failed", result);
+              if (error) console.warn("Jiv doll activity broadcast failed", error.message);
             };
             await announceActivity(false);
             if (activityHeartbeatTimer) window.clearInterval(activityHeartbeatTimer);
@@ -591,11 +589,7 @@ function Chat({
       setReplying(null);
       shouldAutoScroll.current = true;
       if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
-      void chatChannel.current?.send({
-        type: "broadcast",
-        event: "activity",
-        payload: { userId, typing: false, activeAt: Date.now() },
-      });
+      void supabase.rpc("broadcast_chat_activity", { _typing: false });
       qc.setQueryData<Message[]>(key, (current = []) =>
         current.some((m) => m.id === message.id)
           ? current
@@ -603,11 +597,6 @@ function Chat({
               a.created_at.localeCompare(b.created_at),
             ),
       );
-      void chatChannel.current?.send({
-        type: "broadcast",
-        event: "message_created",
-        payload: { message: message as Message },
-      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -623,11 +612,7 @@ function Chat({
       setEditing(null);
       setDraft("");
       if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
-      void chatChannel.current?.send({
-        type: "broadcast",
-        event: "activity",
-        payload: { userId, typing: false, activeAt: Date.now() },
-      });
+      void supabase.rpc("broadcast_chat_activity", { _typing: false });
       qc.invalidateQueries({ queryKey: key });
     },
   });
@@ -665,23 +650,6 @@ function Chat({
     onSuccess: () => {
       setPicker(null);
       qc.invalidateQueries({ queryKey: reactionsKey });
-      // The DB change is authoritative; broadcast the current reaction state
-      // so the partner sees add/remove immediately without waiting for Realtime DB events.
-      void supabase
-        .from("message_reactions")
-        .select("*")
-        .in(
-          "message_id",
-          messages.map((m) => m.id),
-        )
-        .then(({ data }) => {
-          if (!data) return;
-          void chatChannel.current?.send({
-            type: "broadcast",
-            event: "reactions_sync",
-            payload: { reactions: data as Reaction[] },
-          });
-        });
     },
   });
   const upload = async (file: File) => {
@@ -769,20 +737,15 @@ function Chat({
   const broadcastTyping = (value: string) => {
     setDraft(value);
     const isTyping = value.trim().length > 0;
-    void chatChannel.current?.send({
-      type: "broadcast",
-      event: "typing",
-      payload: { userId, typing: isTyping },
-    });
-
     const now = Date.now();
     if (!isTyping || now - lastTypingSignalAt.current >= 700) {
       lastTypingSignalAt.current = now;
       void chatChannel.current?.send({
         type: "broadcast",
-        event: "activity",
-        payload: { userId, typing: isTyping, activeAt: Date.now() },
+        event: "typing",
+        payload: { userId, typing: isTyping },
       });
+      void supabase.rpc("broadcast_chat_activity", { _typing: isTyping });
     }
     if (typingStopTimer.current) window.clearTimeout(typingStopTimer.current);
     if (isTyping) {
@@ -792,11 +755,7 @@ function Chat({
           event: "typing",
           payload: { userId, typing: false },
         });
-        void chatChannel.current?.send({
-          type: "broadcast",
-          event: "activity",
-          payload: { userId, typing: false, activeAt: Date.now() },
-        });
+        void supabase.rpc("broadcast_chat_activity", { _typing: false });
       }, 1800);
     }
   };
