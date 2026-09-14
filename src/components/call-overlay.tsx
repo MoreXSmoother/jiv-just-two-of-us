@@ -381,30 +381,75 @@ export function CallOverlay({
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cameras = devices.filter((d) => d.kind === "videoinput");
       if (cameras.length < 2) throw new Error("Only one camera is available on this device.");
+
+      const currentId = oldTrack.getSettings().deviceId;
       const currentFacing = oldTrack.getSettings().facingMode;
-      const preferred = currentFacing === "environment" ? "user" : "environment";
+      const currentDevice = cameras.find((d) => d.deviceId === currentId);
+      const currentLabel = currentDevice?.label.toLowerCase() ?? "";
+      const currentLooksBack = /back|rear|environment|world/.test(currentLabel);
+      const currentLooksFront = /front|user|facetime|selfie/.test(currentLabel);
+      const targetFacing =
+        currentFacing === "environment" || currentLooksBack
+          ? "user"
+          : currentFacing === "user" || currentLooksFront
+            ? "environment"
+            : "environment";
+      const isTargetLabel = (label: string) => {
+        const value = label.toLowerCase();
+        return targetFacing === "environment"
+          ? /back|rear|environment|world/.test(value)
+          : /front|user|facetime|selfie/.test(value);
+      };
+
+      const candidates = cameras.filter((d) => d.deviceId !== currentId);
+      const targetDevice = candidates.find((d) => isTargetLabel(d.label));
       let nextStream: MediaStream | null = null;
-      try {
-        nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: preferred } },
-          audio: false,
-        });
-      } catch {
-        const currentId = oldTrack.getSettings().deviceId;
-        const index = cameras.findIndex((d) => d.deviceId === currentId);
-        const nextDevice = cameras[(Math.max(index, 0) + 1) % cameras.length];
-        if (!nextDevice) throw new Error("Couldn’t find another camera.");
-        nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: { exact: nextDevice.deviceId } },
-          audio: false,
-        });
+
+      if (targetDevice?.deviceId) {
+        try {
+          nextStream = await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: targetDevice.deviceId } },
+            audio: false,
+          });
+        } catch {
+          nextStream = null;
+        }
       }
-      const nextTrack = nextStream.getVideoTracks()[0];
+
+      if (!nextStream) {
+        try {
+          nextStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: targetFacing } },
+            audio: false,
+          });
+        } catch {
+          nextStream = null;
+        }
+      }
+
+      let nextTrack = nextStream?.getVideoTracks()[0] ?? null;
+      if (nextTrack?.getSettings().deviceId === currentId) {
+        nextStream?.getTracks().forEach((t) => t.stop());
+        nextStream = null;
+        nextTrack = null;
+      }
+
+      if (!nextTrack) {
+        const fallback = candidates[0];
+        if (!fallback?.deviceId) throw new Error("Couldn’t find another camera.");
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: fallback.deviceId } },
+          audio: false,
+        });
+        nextTrack = nextStream.getVideoTracks()[0] ?? null;
+      }
+
       const sender = pc.current.getSenders().find((s) => s.track?.kind === "video");
-      if (!nextTrack || !sender) {
-        nextStream.getTracks().forEach((t) => t.stop());
-        throw new Error("Couldn’t switch camera.");
+      if (!nextTrack || !sender || nextTrack.getSettings().deviceId === currentId) {
+        nextStream?.getTracks().forEach((t) => t.stop());
+        throw new Error("Couldn’t switch to another camera.");
       }
+
       await sender.replaceTrack(nextTrack);
       stream.current.removeTrack(oldTrack);
       oldTrack.stop();
