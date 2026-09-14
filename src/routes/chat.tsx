@@ -948,6 +948,20 @@ function Chat({
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
   const formatRecordingTime = (seconds: number) =>
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const highlightText = (text: string) => {
+    const q = search.trim();
+    if (!q) return text;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return text.split(new RegExp(`(${escaped})`, "ig")).map((part, i) =>
+      part.toLowerCase() === q.toLowerCase() ? (
+        <mark key={i} className="rounded bg-butter/80 px-0.5">
+          {part}
+        </mark>
+      ) : (
+        part
+      ),
+    );
+  };
   const filteredMessages = messages.filter((m) => {
     const matchesSearch =
       !search.trim() ||
@@ -1126,6 +1140,20 @@ function Chat({
               </button>
             </div>
             <div className="mt-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <button
+                type="button"
+                onClick={() => setVaultOpen("pinned")}
+                className="shrink-0 rounded-full bg-cream/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ring-1 ring-line"
+              >
+                📌 {pinnedMessages.length}
+              </button>
+              <button
+                type="button"
+                onClick={() => setVaultOpen("saved")}
+                className="shrink-0 rounded-full bg-cream/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ring-1 ring-line"
+              >
+                🔖 {savedMessages.length}
+              </button>
               {(
                 [
                   ["all", "All"],
