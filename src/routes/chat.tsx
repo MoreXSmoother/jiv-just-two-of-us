@@ -960,6 +960,20 @@ function Chat({
       (searchMode === "links" && /https?:\/\//i.test(m.body));
     return matchesSearch && matchesMode;
   });
+  const searchNeedle = search.trim();
+  const highlightSearch = (text: string) => {
+    if (!searchNeedle) return text;
+    const parts = text.split(new RegExp(`(${escapeRegExp(searchNeedle)})`, "ig"));
+    return parts.map((part, index) =>
+      part.toLowerCase() === searchNeedle.toLowerCase() ? (
+        <mark key={index} className="rounded bg-butter/80 px-0.5 text-inherit">
+          {part}
+        </mark>
+      ) : (
+        part
+      ),
+    );
+  };
   const pinnedMessages = messages.filter((m) => m.pinned_at);
   const savedMessages = messages.filter((m) => savedIds.includes(m.id));
   return (
@@ -1130,6 +1144,22 @@ function Chat({
                 </button>
               ))}
             </div>
+            <div className="mt-2 flex gap-1.5 sm:hidden">
+              <button
+                type="button"
+                onClick={() => setVaultOpen("pinned")}
+                className="rounded-full bg-cream/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ring-1 ring-line"
+              >
+                📌 {pinnedMessages.length} pinned
+              </button>
+              <button
+                type="button"
+                onClick={() => setVaultOpen("saved")}
+                className="rounded-full bg-cream/70 px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ring-1 ring-line"
+              >
+                🔖 {savedMessages.length} saved
+              </button>
+            </div>
           </div>
         )}
         {optionsOpen && <ChatOptionsPanel pairId={pairId} onClose={() => setOptionsOpen(false)} />}
@@ -1255,6 +1285,10 @@ function Chat({
                         <div
                           className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${grouped ? "mb-0" : ""} ${mine ? "bg-rose/45" : "bg-sage/35"} ${selectedIds.includes(m.id) ? "ring-2 ring-terra/60 shadow-md" : ""}`}
                           onClick={() => selectedIds.length > 0 && toggleSelect(m.id)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            toggleSelect(m.id);
+                          }}
                         >
                           {typeof m.metadata?.["forwardedFromId"] === "string" && !m.deleted_at && (
                             <p className="mb-1 font-mono text-[8px] uppercase tracking-[0.18em] text-ink-soft">
@@ -1269,7 +1303,7 @@ function Chat({
                             <MediaBubble m={m} />
                           ) : (
                             <p className="whitespace-pre-wrap break-words leading-relaxed">
-                              {m.body}
+                              {searchNeedle ? highlightSearch(m.body) : m.body}
                             </p>
                           )}{" "}
                           {!m.deleted_at && (
@@ -1664,6 +1698,11 @@ function RichMessageBubble({ message }: { message: Message }) {
   );
 }
 
+function formatRecordingTime(seconds: number) {
+  const safe = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+}
+
 function formatCallDuration(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
   const m = Math.floor(s / 60);
@@ -1714,6 +1753,9 @@ function FileBubble({ message }: { message: Message }) {
 function MediaBubble({ m }: { m: Message }) {
   const [url, setUrl] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [audioProgress, setAudioProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     if (!m.media_path) return;
     supabase.storage
@@ -1722,34 +1764,81 @@ function MediaBubble({ m }: { m: Message }) {
       .then(({ data }) => setUrl(data?.signedUrl ?? null));
   }, [m.media_path]);
   if (!url) return <p className="italic text-ink-soft">Loading media…</p>;
+  if (m.message_kind === "voice" || m.media_type?.startsWith("audio/")) {
+    const durationMs =
+      typeof m.metadata?.["durationMs"] === "number" ? (m.metadata["durationMs"] as number) : 0;
+    const duration = audioDuration || durationMs / 1000;
+    return (
+      <div className="min-w-[230px] rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <span className="font-mono text-[9px] uppercase tracking-[.16em] text-ink-soft">
+            voice note
+          </span>
+          <span className="font-mono text-[10px] text-ink-soft">
+            {formatRecordingTime(Math.floor(audioProgress * duration))} /{" "}
+            {formatRecordingTime(Math.floor(duration))}
+          </span>
+        </div>
+        <audio
+          ref={audioRef}
+          src={url}
+          preload="metadata"
+          onLoadedMetadata={(e) =>
+            setAudioDuration(
+              Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0,
+            )
+          }
+          onTimeUpdate={(e) => {
+            const d = e.currentTarget.duration;
+            setAudioProgress(d > 0 ? e.currentTarget.currentTime / d : 0);
+          }}
+          onEnded={() => setAudioProgress(0)}
+          className="w-full"
+          controls
+        />
+      </div>
+    );
+  }
   if (m.media_type?.startsWith("image/"))
     return (
       <>
         <button
           type="button"
           onClick={() => setPreviewOpen(true)}
-          className="block overflow-hidden rounded-xl ring-1 ring-line/40 transition-transform hover:scale-[1.01] active:scale-[.99]"
+          className="block overflow-hidden rounded-xl ring-1 ring-line/40 transition-transform hover:scale-[1.01] active:scale-[.99] motion-safe:animate-[jiv-soft-pop_.28s_ease-out]"
         >
           <img
             src={url}
             alt={m.media_name ?? "Shared photo"}
             className="max-h-80 max-w-full object-cover"
+            loading="lazy"
           />
         </button>
         {previewOpen && (
           <div
-            className="fixed inset-0 z-[90] grid place-items-center bg-ink/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[90] grid place-items-center bg-ink/55 p-4 backdrop-blur-sm motion-safe:animate-[jiv-page-in_.18s_ease-out]"
             onClick={() => setPreviewOpen(false)}
           >
             <div className="relative max-h-[92dvh] max-w-[96vw]">
-              <button
-                type="button"
-                aria-label="Close media preview"
-                onClick={() => setPreviewOpen(false)}
-                className="absolute right-2 top-2 z-10 rounded-full bg-paper/90 p-2 shadow ring-1 ring-line"
-              >
-                <X className="size-4" />
-              </button>
+              <div className="absolute right-2 top-2 z-10 flex gap-1.5">
+                <a
+                  href={url}
+                  download={m.media_name ?? "jiv-photo"}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label="Download photo"
+                  className="rounded-full bg-paper/90 p-2 shadow ring-1 ring-line"
+                >
+                  <Download className="size-4" />
+                </a>
+                <button
+                  type="button"
+                  aria-label="Close media preview"
+                  onClick={() => setPreviewOpen(false)}
+                  className="rounded-full bg-paper/90 p-2 shadow ring-1 ring-line"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
               <img
                 src={url}
                 alt={m.media_name ?? "Shared photo"}
@@ -1761,6 +1850,18 @@ function MediaBubble({ m }: { m: Message }) {
       </>
     );
   if (m.media_type?.startsWith("video/"))
-    return <video src={url} controls playsInline className="max-h-80 max-w-full rounded-xl" />;
-  return <audio src={url} controls className="max-w-full" />;
+    return (
+      <video
+        src={url}
+        controls
+        playsInline
+        preload="metadata"
+        className="max-h-80 max-w-full rounded-xl"
+      />
+    );
+  return <audio src={url} controls preload="metadata" className="max-w-full" />;
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
