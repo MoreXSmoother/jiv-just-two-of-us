@@ -19,6 +19,7 @@ import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as JivlingsRouteImport } from './routes/jivlings'
 import { Route as LoveLettersRouteImport } from './routes/love-letters'
 import { Route as MemoriesRouteImport } from './routes/memories'
+import { Route as MomentsRouteImport } from './routes/moments'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PartnerProfileRouteImport } from './routes/partner-profile'
@@ -78,6 +79,11 @@ const MemoriesRoute = MemoriesRouteImport.update({
   path: '/memories',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MomentsRoute = MomentsRouteImport.update({
+  id: '/moments',
+  path: '/moments',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotificationsRoute = NotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
+  '/moments': typeof MomentsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
@@ -150,6 +157,7 @@ export interface FileRoutesByTo {
   '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
+  '/moments': typeof MomentsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
@@ -171,6 +179,7 @@ export interface FileRoutesById {
   '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
+  '/moments': typeof MomentsRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
@@ -193,6 +202,7 @@ export interface FileRouteTypes {
     | '/jivlings'
     | '/love-letters'
     | '/memories'
+    | '/moments'
     | '/notifications'
     | '/onboarding'
     | '/partner-profile'
@@ -213,6 +223,7 @@ export interface FileRouteTypes {
     | '/jivlings'
     | '/love-letters'
     | '/memories'
+    | '/moments'
     | '/notifications'
     | '/onboarding'
     | '/partner-profile'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/jivlings'
     | '/love-letters'
     | '/memories'
+    | '/moments'
     | '/notifications'
     | '/onboarding'
     | '/partner-profile'
@@ -254,6 +266,7 @@ export interface RootRouteChildren {
   JivlingsRoute: typeof JivlingsRoute
   LoveLettersRoute: typeof LoveLettersRoute
   MemoriesRoute: typeof MemoriesRoute
+  MomentsRoute: typeof MomentsRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
   PartnerProfileRoute: typeof PartnerProfileRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MemoriesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/moments': {
+      id: '/moments'
+      path: '/moments'
+      fullPath: '/moments'
+      preLoaderRoute: typeof MomentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/notifications': {
       id: '/notifications'
       path: '/notifications'
@@ -406,6 +426,7 @@ const rootRouteChildren: RootRouteChildren = {
   JivlingsRoute: JivlingsRoute,
   LoveLettersRoute: LoveLettersRoute,
   MemoriesRoute: MemoriesRoute,
+  MomentsRoute: MomentsRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
   PartnerProfileRoute: PartnerProfileRoute,
