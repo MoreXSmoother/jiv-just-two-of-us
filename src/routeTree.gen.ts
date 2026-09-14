@@ -16,12 +16,15 @@ import { Route as CycleRouteImport } from './routes/cycle'
 import { Route as DailyRouteImport } from './routes/daily'
 import { Route as FunRouteImport } from './routes/fun'
 import { Route as InsightsRouteImport } from './routes/insights'
+import { Route as JivlingsRouteImport } from './routes/jivlings'
 import { Route as LoveLettersRouteImport } from './routes/love-letters'
 import { Route as MemoriesRouteImport } from './routes/memories'
 import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PartnerProfileRouteImport } from './routes/partner-profile'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as SecurityRouteImport } from './routes/security'
 import { Route as UsRouteImport } from './routes/us'
 
 const IndexRoute = IndexRouteImport.update({
@@ -59,6 +62,11 @@ const InsightsRoute = InsightsRouteImport.update({
   path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
+const JivlingsRoute = JivlingsRouteImport.update({
+  id: '/jivlings',
+  path: '/jivlings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoveLettersRoute = LoveLettersRouteImport.update({
   id: '/love-letters',
   path: '/love-letters',
@@ -79,6 +87,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PartnerProfileRoute = PartnerProfileRouteImport.update({
+  id: '/partner-profile',
+  path: '/partner-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PlansRoute = PlansRouteImport.update({
   id: '/plans',
   path: '/plans',
@@ -87,6 +100,11 @@ const PlansRoute = PlansRouteImport.update({
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SecurityRoute = SecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UsRoute = UsRouteImport.update({
@@ -103,12 +121,15 @@ export interface FileRoutesByFullPath {
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
+  '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
+  '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
+  '/security': typeof SecurityRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesByTo {
@@ -119,12 +140,15 @@ export interface FileRoutesByTo {
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
+  '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
+  '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
+  '/security': typeof SecurityRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesById {
@@ -136,12 +160,15 @@ export interface FileRoutesById {
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
   '/insights': typeof InsightsRoute
+  '/jivlings': typeof JivlingsRoute
   '/love-letters': typeof LoveLettersRoute
   '/memories': typeof MemoriesRoute
   '/notifications': typeof NotificationsRoute
   '/onboarding': typeof OnboardingRoute
+  '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
+  '/security': typeof SecurityRoute
   '/us': typeof UsRoute
 }
 export interface FileRouteTypes {
@@ -154,12 +181,15 @@ export interface FileRouteTypes {
     | '/daily'
     | '/fun'
     | '/insights'
+    | '/jivlings'
     | '/love-letters'
     | '/memories'
     | '/notifications'
     | '/onboarding'
+    | '/partner-profile'
     | '/plans'
     | '/profile'
+    | '/security'
     | '/us'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -170,12 +200,15 @@ export interface FileRouteTypes {
     | '/daily'
     | '/fun'
     | '/insights'
+    | '/jivlings'
     | '/love-letters'
     | '/memories'
     | '/notifications'
     | '/onboarding'
+    | '/partner-profile'
     | '/plans'
     | '/profile'
+    | '/security'
     | '/us'
   id:
     | '__root__'
@@ -186,12 +219,15 @@ export interface FileRouteTypes {
     | '/daily'
     | '/fun'
     | '/insights'
+    | '/jivlings'
     | '/love-letters'
     | '/memories'
     | '/notifications'
     | '/onboarding'
+    | '/partner-profile'
     | '/plans'
     | '/profile'
+    | '/security'
     | '/us'
   fileRoutesById: FileRoutesById
 }
@@ -203,12 +239,15 @@ export interface RootRouteChildren {
   DailyRoute: typeof DailyRoute
   FunRoute: typeof FunRoute
   InsightsRoute: typeof InsightsRoute
+  JivlingsRoute: typeof JivlingsRoute
   LoveLettersRoute: typeof LoveLettersRoute
   MemoriesRoute: typeof MemoriesRoute
   NotificationsRoute: typeof NotificationsRoute
   OnboardingRoute: typeof OnboardingRoute
+  PartnerProfileRoute: typeof PartnerProfileRoute
   PlansRoute: typeof PlansRoute
   ProfileRoute: typeof ProfileRoute
+  SecurityRoute: typeof SecurityRoute
   UsRoute: typeof UsRoute
 }
 
@@ -263,6 +302,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/jivlings': {
+      id: '/jivlings'
+      path: '/jivlings'
+      fullPath: '/jivlings'
+      preLoaderRoute: typeof JivlingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/love-letters': {
       id: '/love-letters'
       path: '/love-letters'
@@ -291,6 +337,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/partner-profile': {
+      id: '/partner-profile'
+      path: '/partner-profile'
+      fullPath: '/partner-profile'
+      preLoaderRoute: typeof PartnerProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/plans': {
       id: '/plans'
       path: '/plans'
@@ -303,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/security': {
+      id: '/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/us': {
@@ -323,12 +383,15 @@ const rootRouteChildren: RootRouteChildren = {
   DailyRoute: DailyRoute,
   FunRoute: FunRoute,
   InsightsRoute: InsightsRoute,
+  JivlingsRoute: JivlingsRoute,
   LoveLettersRoute: LoveLettersRoute,
   MemoriesRoute: MemoriesRoute,
   NotificationsRoute: NotificationsRoute,
   OnboardingRoute: OnboardingRoute,
+  PartnerProfileRoute: PartnerProfileRoute,
   PlansRoute: PlansRoute,
   ProfileRoute: ProfileRoute,
+  SecurityRoute: SecurityRoute,
   UsRoute: UsRoute,
 }
 export const routeTree = rootRouteImport

@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { useSession } from "@/hooks/use-session";
 import { JivLogo } from "@/components/jiv-logo";
+import { JivPresenceBridge } from "@/components/jiv-presence-bridge";
 
 function NotFoundComponent() {
   return (
@@ -130,9 +131,18 @@ function WelcomeScreen() {
       <div className="flex flex-col items-center gap-6">
         <JivLogo className="jiv-splash-logo h-24 w-24 text-ink-soft" />
         <div className="flex gap-1.5">
-          <span className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft" style={{ animationDelay: "0ms" }} />
-          <span className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft" style={{ animationDelay: "200ms" }} />
-          <span className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft" style={{ animationDelay: "400ms" }} />
+          <span
+            className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft"
+            style={{ animationDelay: "0ms" }}
+          />
+          <span
+            className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft"
+            style={{ animationDelay: "200ms" }}
+          />
+          <span
+            className="jiv-splash-dot size-1.5 rounded-full bg-ink-soft"
+            style={{ animationDelay: "400ms" }}
+          />
         </div>
       </div>
     </div>
@@ -143,8 +153,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const session = useSession();
   const isOAuthReturn =
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).has("code");
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("code");
 
   if (session === undefined && !isOAuthReturn) {
     return (
@@ -156,6 +165,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <JivPresenceBridge />
       <div className="app-ready">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />

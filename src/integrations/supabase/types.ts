@@ -787,6 +787,7 @@ export type Database = {
         Returns: boolean;
       };
       join_pair_by_code: { Args: { _code: string }; Returns: string };
+      unlink_pair_admin: { Args: { _user_id: string }; Returns: undefined };
       notify_partner: {
         Args: {
           _actor_id: string;
