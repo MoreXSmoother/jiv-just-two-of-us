@@ -22,6 +22,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { fetchHome } from "@/lib/jiv";
+import { getJivDoll } from "@/lib/jiv-dolls";
 import { JivLogo } from "@/components/jiv-logo";
 import { JivDoll } from "@/components/jiv-doll";
 
@@ -237,8 +238,30 @@ function Chat({
         .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () =>
           qc.invalidateQueries({ queryKey: reactionsKey }),
         )
-        .on("postgres_changes", { event: "*", schema: "public", table: "message_reads" }, () =>
-          qc.invalidateQueries({ queryKey: readsKey }),
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "message_reads" },
+          (payload) => {
+            const incoming = payload.new as Read | null;
+            const oldRead = payload.old as Partial<Read> | null;
+            qc.setQueryData<Read[]>(readsKey, (current = []) => {
+              if (payload.eventType === "DELETE" && oldRead?.message_id && oldRead?.user_id) {
+                return current.filter(
+                  (read) =>
+                    !(read.message_id === oldRead.message_id && read.user_id === oldRead.user_id),
+                );
+              }
+              if (!incoming?.message_id || !incoming.user_id) return current;
+              const index = current.findIndex(
+                (read) =>
+                  read.message_id === incoming.message_id && read.user_id === incoming.user_id,
+              );
+              if (index < 0) return [...current, incoming];
+              const next = [...current];
+              next[index] = incoming;
+              return next;
+            });
+          },
         )
         .on("presence", { event: "sync" }, () => {
           const state = ch.presenceState() as Record<
@@ -787,11 +810,15 @@ function Chat({
     <div className="flex h-[100dvh] min-h-0 flex-col paper-grain bg-paper text-ink text-sm">
       <div className="flex min-h-0 w-full grow flex-col">
         <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
-          <div className="absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:left-4">
+          <Link
+            to="/partner-profile"
+            aria-label={`Open ${partnerName}'s profile`}
+            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:left-4"
+          >
             <div className="relative">
               <JivDoll
                 id={partnerDoll}
-                gender={partnerGenderLive as "male" | "female" | null}
+                gender={getJivDoll(partnerDoll).gender}
                 state={dollMoment}
                 size="sm"
               />
@@ -800,15 +827,16 @@ function Chat({
                 aria-label={online ? "Online" : "Offline"}
               />
             </div>
-          </div>
-          <div className="mx-auto flex min-w-0 items-center gap-3 pl-14 pr-12">
+          </Link>
+          <div className="mx-auto flex min-w-0 items-center gap-2.5 pl-14 pr-12">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-[0.15em] text-ink-soft hover:text-terra"
+              aria-label="Home"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream/55 text-ink-soft ring-1 ring-line/70 transition-colors hover:bg-cream hover:text-terra"
             >
-              <ArrowLeft className="size-3" /> home
+              <ArrowLeft className="size-3.5" />
             </Link>
-            <div className="min-w-0">
+            <Link to="/partner-profile" className="min-w-0 rounded-xl px-1 py-1 text-left">
               <p className="truncate font-display text-lg italic leading-none sm:text-xl">
                 {partnerName}
               </p>
@@ -818,7 +846,7 @@ function Chat({
                 />
                 {typing ? "typing…" : online ? "active now" : "sleeping"}
               </p>
-            </div>
+            </Link>
           </div>
           <button
             type="button"

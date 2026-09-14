@@ -87,9 +87,7 @@ function AuthPage() {
 
         if (error) throw error;
 
-        toast.success(
-          "Check your email to confirm, then come back and sign in."
-        );
+        toast.success("Check your email to confirm, then come back and sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -101,9 +99,26 @@ function AuthPage() {
         window.location.href = "/";
       }
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Something went wrong"
-      );
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function forgotPassword() {
+    if (!email.trim()) {
+      toast.error("Enter your email first.");
+      return;
+    }
+    try {
+      setBusy(true);
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/security`,
+      });
+      if (error) throw error;
+      toast.success("Password reset email sent.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send reset email.");
     } finally {
       setBusy(false);
     }
@@ -123,9 +138,7 @@ function AuthPage() {
       if (error) throw error;
     } catch (err) {
       setBusy(false);
-      toast.error(
-        err instanceof Error ? err.message : "Google sign-in failed."
-      );
+      toast.error(err instanceof Error ? err.message : "Google sign-in failed.");
     }
   }
 
@@ -149,9 +162,7 @@ function AuthPage() {
                 key={m}
                 onClick={() => setMode(m)}
                 className={`rounded-xl py-2 text-xs font-medium transition-colors ${
-                  mode === m
-                    ? "bg-cream text-ink shadow-sm"
-                    : "text-ink-soft"
+                  mode === m ? "bg-cream text-ink shadow-sm" : "text-ink-soft"
                 }`}
               >
                 {m === "in" ? "Sign in" : "Create account"}
@@ -191,16 +202,23 @@ function AuthPage() {
               autoComplete={mode === "in" ? "current-password" : "new-password"}
             />
 
+            {mode === "in" && (
+              <button
+                type="button"
+                onClick={() => void forgotPassword()}
+                disabled={busy}
+                className="ml-auto block text-xs text-ink-soft underline decoration-line underline-offset-4 hover:text-terra"
+              >
+                Forgot password?
+              </button>
+            )}
+
             <button
               type="submit"
               disabled={busy}
               className="w-full rounded-2xl bg-terra py-3 text-sm font-medium text-paper transition-colors hover:bg-terra/90 disabled:opacity-60"
             >
-              {busy
-                ? "One moment…"
-                : mode === "in"
-                  ? "Step inside"
-                  : "Begin, together"}
+              {busy ? "One moment…" : mode === "in" ? "Step inside" : "Begin, together"}
             </button>
           </form>
 
@@ -227,4 +245,4 @@ function AuthPage() {
       </div>
     </div>
   );
-      }
+}
