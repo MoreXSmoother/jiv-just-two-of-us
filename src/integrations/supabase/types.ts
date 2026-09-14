@@ -8,6 +8,18 @@ export type Database = {
   };
   public: {
     Tables: {
+      call_ice_candidates: {
+        Row: { call_id: string; candidate: Json; created_at: string; id: string; sender_id: string }
+        Insert: { call_id: string; candidate: Json; created_at?: string; id?: string; sender_id: string }
+        Update: { call_id?: string; candidate?: Json; created_at?: string; id?: string; sender_id?: string }
+        Relationships: [{ foreignKeyName: "call_ice_candidates_call_id_fkey"; columns: ["call_id"]; isOneToOne: false; referencedRelation: "call_sessions"; referencedColumns: ["id"] }]
+      };
+      call_sessions: {
+        Row: { answer: Json | null; callee_id: string; caller_id: string; created_at: string; ended_at: string | null; expires_at: string; id: string; kind: string; offer: Json | null; pair_id: string; status: string; updated_at: string }
+        Insert: { answer?: Json | null; callee_id: string; caller_id: string; created_at?: string; ended_at?: string | null; expires_at?: string; id?: string; kind: string; offer?: Json | null; pair_id: string; status?: string; updated_at?: string }
+        Update: { answer?: Json | null; callee_id?: string; caller_id?: string; created_at?: string; ended_at?: string | null; expires_at?: string; id?: string; kind?: string; offer?: Json | null; pair_id?: string; status?: string; updated_at?: string }
+        Relationships: [{ foreignKeyName: "call_sessions_pair_id_fkey"; columns: ["pair_id"]; isOneToOne: false; referencedRelation: "pairs"; referencedColumns: ["id"] }]
+      };
       cycle_entries: {
         Row: {
           created_at: string;
