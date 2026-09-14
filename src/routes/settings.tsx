@@ -40,16 +40,6 @@ function SettingsPage() {
   useEffect(() => {
     if (session === null) navigate({ to: "/auth" });
   }, [session, navigate]);
-  const applyTheme = (next: string) => {
-    setTheme(next);
-    localStorage.setItem("jiv:theme", next);
-    window.dispatchEvent(new Event("jiv:appearance-settings"));
-  };
-  const saveEyeComfort = (on: boolean) => {
-    setEyeComfort(on);
-    localStorage.setItem("jiv:eye-comfort", on ? "on" : "off");
-    window.dispatchEvent(new Event("jiv:appearance-settings"));
-  };
   const saveAnimations = (on: boolean, reduce: boolean) => {
     setAnimations(on);
     setReduced(reduce);
