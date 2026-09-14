@@ -22,6 +22,9 @@ import {
   Search,
   Trash2,
   X,
+  Settings2,
+  MapPin,
+  Contact,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
@@ -30,6 +33,8 @@ import { getJivDoll } from "@/lib/jiv-dolls";
 import { JivLogo } from "@/components/jiv-logo";
 import { JivDoll } from "@/components/jiv-doll";
 import { SharedMediaPanel } from "@/components/shared-media-panel";
+import { ChatOptionsPanel } from "@/components/chat-options-panel";
+import { expiryTimestamp, getChatTheme, getExpiry, type ChatTheme, type ExpiryOption } from "@/lib/chat-preferences";
 
 type Message = {
   id: string;
@@ -45,6 +50,7 @@ type Message = {
   deleted_at: string | null;
   pinned_at: string | null;
   pinned_by: string | null;
+  expires_at: string | null;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type Read = { message_id: string; user_id: string; read_at: string };
@@ -135,8 +141,16 @@ function Chat({
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [chatTheme, setChatThemeState] = useState<ChatTheme>(() => getChatTheme(pairId));
+  const [expiry, setExpiryState] = useState<ExpiryOption>(() => getExpiry(pairId));
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const pendingReadBroadcast = useRef<string[]>([]);
+  useEffect(() => {
+    const refresh = () => { setChatThemeState(getChatTheme(pairId)); setExpiryState(getExpiry(pairId)); };
+    window.addEventListener("jiv:chat-preferences", refresh);
+    return () => window.removeEventListener("jiv:chat-preferences", refresh);
+  }, [pairId]);
   const bottom = useRef<HTMLDivElement>(null);
   const messagesViewport = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
@@ -587,7 +601,8 @@ function Chat({
           media_path: mediaPath,
           media_type: mediaType,
           media_name: mediaName,
-        })
+          expires_at: expiryTimestamp(expiry),
+        } as any)
         .select()
         .single()
         .then(({ data, error }) => {
@@ -799,7 +814,7 @@ function Chat({
       )
     : messages;
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col paper-grain bg-paper text-ink text-sm">
+    <div className={`flex h-[100dvh] min-h-0 flex-col paper-grain text-ink text-sm ${chatTheme === "rose" ? "bg-rose/20" : chatTheme === "sage" ? "bg-sage/20" : chatTheme === "butter" ? "bg-butter/20" : "bg-paper"}`}>
       <div className="flex min-h-0 w-full grow flex-col">
         <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
           <Link
@@ -848,6 +863,7 @@ function Chat({
           >
             <Search className="size-3.5 text-ink-soft" />
           </button>
+          <button type="button" aria-label="Chat settings" onClick={() => setOptionsOpen(v => !v)} className="absolute right-[84px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[92px]"><Settings2 className="size-3.5 text-ink-soft" /></button>
           <button type="button" aria-label="Shared media" onClick={() => setMediaOpen(true)} className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"><Images className="size-3.5 text-ink-soft" /></button>
         </header>
         {searchOpen && (
@@ -868,6 +884,7 @@ function Chat({
             </div>
           </div>
         )}
+        {optionsOpen && <ChatOptionsPanel pairId={pairId} onClose={() => setOptionsOpen(false)} />}
         {mediaOpen && <SharedMediaPanel messages={messages} onClose={() => setMediaOpen(false)} />}
         <main
           ref={messagesViewport}
@@ -1049,6 +1066,11 @@ function Chat({
               </button>
             </div>
           )}
+          <div className="mb-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => { const url = prompt("Paste a location link (Google Maps, etc.)"); if (url?.trim()) setDraft(`📍 ${url.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><MapPin className="mr-1 inline size-3" />Location</button>
+            <button type="button" onClick={() => { const text = prompt("Paste a contact name + number"); if (text?.trim()) setDraft(`👤 ${text.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><Contact className="mr-1 inline size-3" />Contact</button>
+            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">auto-delete: {expiry === "off" ? "off" : expiry}</span>
+          </div>
           <div className="flex items-end gap-2">
             <button
               type="button"
