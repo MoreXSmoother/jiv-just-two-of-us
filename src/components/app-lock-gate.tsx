@@ -86,7 +86,7 @@ export function AppLockGate({ children }: { children: ReactNode }) {
   const featureName = featureForPath[location.pathname];
   const featureLocked = !!featureName && !!config.featureLocks[featureName];
 
-  if (!mounted || session === undefined) return <>{children}</>;
+  if (!mounted) return <>{children}</>;
   if (!config.enabled || (!locked && (!featureLocked || featureUnlocked))) return <>{children}</>;
 
   const unlock = async () => {
