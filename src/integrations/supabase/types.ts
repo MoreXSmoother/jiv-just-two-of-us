@@ -307,9 +307,12 @@ export type Database = {
           deleted_at: string | null;
           edited_at: string | null;
           id: string;
+          message_kind: string;
+          metadata: Json;
           media_name: string | null;
           media_path: string | null;
           media_type: string | null;
+          expires_at: string | null;
           pair_id: string;
           pinned_at: string | null;
           pinned_by: string | null;
@@ -322,9 +325,12 @@ export type Database = {
           deleted_at?: string | null;
           edited_at?: string | null;
           id?: string;
+          message_kind?: string;
+          metadata?: Json;
           media_name?: string | null;
           media_path?: string | null;
           media_type?: string | null;
+          expires_at?: string | null;
           pair_id: string;
           pinned_at?: string | null;
           pinned_by?: string | null;
@@ -337,9 +343,12 @@ export type Database = {
           deleted_at?: string | null;
           edited_at?: string | null;
           id?: string;
+          message_kind?: string;
+          metadata?: Json;
           media_name?: string | null;
           media_path?: string | null;
           media_type?: string | null;
+          expires_at?: string | null;
           pair_id?: string;
           pinned_at?: string | null;
           pinned_by?: string | null;
