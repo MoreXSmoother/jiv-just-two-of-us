@@ -153,14 +153,24 @@ function WelcomeScreen() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
-    const applyMotion = () => {
+    const applyAppearance = () => {
       const html = document.documentElement;
+      html.dataset["jivTheme"] = localStorage.getItem("jiv:theme") || "paper";
+      html.dataset["jivEyeComfort"] =
+        localStorage.getItem("jiv:eye-comfort") === "on" ? "on" : "off";
       html.classList.toggle("jiv-no-motion", localStorage.getItem("jiv:animations") === "off");
-      html.classList.toggle("jiv-reduced-motion", localStorage.getItem("jiv:reduced-motion") === "on");
+      html.classList.toggle(
+        "jiv-reduced-motion",
+        localStorage.getItem("jiv:reduced-motion") === "on",
+      );
     };
-    applyMotion();
-    window.addEventListener("jiv:animation-settings", applyMotion);
-    return () => window.removeEventListener("jiv:animation-settings", applyMotion);
+    applyAppearance();
+    window.addEventListener("jiv:animation-settings", applyAppearance);
+    window.addEventListener("jiv:appearance-settings", applyAppearance);
+    return () => {
+      window.removeEventListener("jiv:animation-settings", applyAppearance);
+      window.removeEventListener("jiv:appearance-settings", applyAppearance);
+    };
   }, []);
   const session = useSession();
   const isOAuthReturn =

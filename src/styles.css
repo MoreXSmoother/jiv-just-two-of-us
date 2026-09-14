@@ -481,15 +481,152 @@
   }
 }
 
-
 /* User-controlled motion preferences. */
-html.jiv-no-motion *, html.jiv-no-motion *::before, html.jiv-no-motion *::after {
+html.jiv-no-motion *,
+html.jiv-no-motion *::before,
+html.jiv-no-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
-html.jiv-reduced-motion *, html.jiv-reduced-motion *::before, html.jiv-reduced-motion *::after {
+html.jiv-reduced-motion *,
+html.jiv-reduced-motion *::before,
+html.jiv-reduced-motion *::after {
   animation-duration: 180ms !important;
   transition-duration: 180ms !important;
+}
+
+/* Jiv appearance system */
+html[data-jiv-theme="rose"] {
+  --paper: oklch(0.955 0.025 20);
+  --paper-2: oklch(0.925 0.035 15);
+  --ink: oklch(0.34 0.025 20);
+  --ink-soft: oklch(0.57 0.035 20);
+  --rose: oklch(0.82 0.085 8);
+  --sage: oklch(0.84 0.055 125);
+  --butter: oklch(0.92 0.07 75);
+  --terra: oklch(0.58 0.12 18);
+  --line: oklch(0.89 0.035 18);
+  --cream: oklch(0.992 0.01 20);
+}
+html[data-jiv-theme="sage"] {
+  --paper: oklch(0.955 0.022 130);
+  --paper-2: oklch(0.925 0.03 130);
+  --ink: oklch(0.34 0.025 125);
+  --ink-soft: oklch(0.56 0.035 125);
+  --rose: oklch(0.84 0.055 15);
+  --sage: oklch(0.79 0.075 125);
+  --butter: oklch(0.91 0.07 80);
+  --terra: oklch(0.47 0.09 145);
+  --line: oklch(0.88 0.035 125);
+  --cream: oklch(0.99 0.01 130);
+}
+html[data-jiv-theme="lavender"] {
+  --paper: oklch(0.955 0.025 300);
+  --paper-2: oklch(0.925 0.035 300);
+  --ink: oklch(0.34 0.03 295);
+  --ink-soft: oklch(0.57 0.04 295);
+  --rose: oklch(0.84 0.07 330);
+  --sage: oklch(0.83 0.05 145);
+  --butter: oklch(0.92 0.065 80);
+  --terra: oklch(0.52 0.1 315);
+  --line: oklch(0.89 0.035 300);
+  --cream: oklch(0.992 0.01 300);
+}
+html[data-jiv-theme="night"] {
+  --paper: oklch(0.2 0.018 35);
+  --paper-2: oklch(0.16 0.018 35);
+  --ink: oklch(0.91 0.025 65);
+  --ink-soft: oklch(0.68 0.035 65);
+  --rose: oklch(0.66 0.09 10);
+  --sage: oklch(0.62 0.07 135);
+  --butter: oklch(0.68 0.075 80);
+  --terra: oklch(0.7 0.1 25);
+  --line: oklch(0.34 0.025 35);
+  --cream: oklch(0.25 0.02 35);
+}
+html[data-jiv-eye-comfort="on"] {
+  filter: saturate(0.94);
+}
+html[data-jiv-eye-comfort="on"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+  background: rgba(255, 190, 110, 0.035);
+}
+@keyframes jiv-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes jiv-soft-pop {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes jiv-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes jiv-heartbeat {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.045);
+  }
+}
+html:not(.jiv-no-motion):not(.jiv-reduced-motion) .app-ready {
+  animation: jiv-page-in 0.45s ease-out both;
+}
+html:not(.jiv-no-motion) button,
+html:not(.jiv-no-motion) a,
+html:not(.jiv-no-motion) input,
+html:not(.jiv-no-motion) textarea,
+html:not(.jiv-no-motion) select {
+  transition:
+    transform 0.18s ease,
+    opacity 0.18s ease,
+    box-shadow 0.22s ease,
+    background-color 0.22s ease,
+    border-color 0.22s ease;
+}
+@media (hover: hover) {
+  html:not(.jiv-no-motion) button:hover {
+    transform: translateY(-1px);
+  }
+  html:not(.jiv-no-motion) button:active {
+    transform: translateY(0) scale(0.985);
+  }
+}
+html.jiv-reduced-motion * {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.12s !important;
+  scroll-behavior: auto !important;
+}
+html.jiv-no-motion *,
+html.jiv-no-motion *::before,
+html.jiv-no-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }
