@@ -246,59 +246,6 @@ function Chat({
             presence: { key: userId },
           },
         })
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "messages", filter: `pair_id=eq.${pairId}` },
-          (payload) => {
-            const incoming = payload.new as Message | null;
-            const old = payload.old as Partial<Message> | null;
-            if (payload.eventType === "INSERT" && incoming?.id) {
-              qc.setQueryData<Message[]>(key, (current = []) =>
-                current.some((m) => m.id === incoming.id)
-                  ? current
-                  : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-              );
-            } else if (payload.eventType === "UPDATE" && incoming?.id) {
-              qc.setQueryData<Message[]>(key, (current = []) =>
-                current.map((m) => (m.id === incoming.id ? { ...m, ...incoming } : m)),
-              );
-            } else if (payload.eventType === "DELETE" && old?.id) {
-              qc.setQueryData<Message[]>(key, (current = []) =>
-                current.filter((m) => m.id !== old.id),
-              );
-            }
-            qc.invalidateQueries({ queryKey: reactionsKey });
-            qc.invalidateQueries({ queryKey: readsKey });
-          },
-        )
-        .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () =>
-          qc.invalidateQueries({ queryKey: reactionsKey }),
-        )
-        .on(
-          "postgres_changes",
-          { event: "*", schema: "public", table: "message_reads" },
-          (payload) => {
-            const incoming = payload.new as Read | null;
-            const oldRead = payload.old as Partial<Read> | null;
-            qc.setQueryData<Read[]>(readsKey, (current = []) => {
-              if (payload.eventType === "DELETE" && oldRead?.message_id && oldRead?.user_id) {
-                return current.filter(
-                  (read) =>
-                    !(read.message_id === oldRead.message_id && read.user_id === oldRead.user_id),
-                );
-              }
-              if (!incoming?.message_id || !incoming.user_id) return current;
-              const index = current.findIndex(
-                (read) =>
-                  read.message_id === incoming.message_id && read.user_id === incoming.user_id,
-              );
-              if (index < 0) return [...current, incoming];
-              const next = [...current];
-              next[index] = incoming;
-              return next;
-            });
-          },
-        )
         .on("presence", { event: "sync" }, () => {
           const state = ch.presenceState() as Record<
             string,
@@ -415,11 +362,17 @@ function Chat({
         .on("broadcast", { event: "message_created" }, ({ payload }) => {
           const incoming = payload.message as Message | undefined;
           if (!incoming?.id || incoming.pair_id !== pairId) return;
-          qc.setQueryData<Message[]>(key, (current = []) =>
-            current.some((m) => m.id === incoming.id)
-              ? current
-              : [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-          );
+          if (payload.operation === "DELETE") {
+            qc.setQueryData<Message[]>(key, (current = []) => current.filter((m) => m.id !== incoming.id));
+            return;
+          }
+          qc.setQueryData<Message[]>(key, (current = []) => {
+            const index = current.findIndex((m) => m.id === incoming.id);
+            if (index < 0) return [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at));
+            const next = [...current];
+            next[index] = incoming;
+            return next;
+          });
           if (incoming.sender_id !== userId) {
             lastPartnerActivityAt.current = Date.now();
             partnerOnlineRef.current = true;
