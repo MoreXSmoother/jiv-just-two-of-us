@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
+import type { Json } from "@/integrations/supabase/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, isSameDay } from "date-fns";
 import { toast } from "sonner";
@@ -42,7 +43,13 @@ import { SharedMediaPanel } from "@/components/shared-media-panel";
 import { ChatOptionsPanel } from "@/components/chat-options-panel";
 import { GifPicker, type GifChoice } from "@/components/gif-picker";
 import { CallOverlay, type CallKind } from "@/components/call-overlay";
-import { expiryTimestamp, getChatTheme, getExpiry, type ChatTheme, type ExpiryOption } from "@/lib/chat-preferences";
+import {
+  expiryTimestamp,
+  getChatTheme,
+  getExpiry,
+  type ChatTheme,
+  type ExpiryOption,
+} from "@/lib/chat-preferences";
 
 type Message = {
   id: string;
@@ -59,7 +66,8 @@ type Message = {
   pinned_at: string | null;
   pinned_by: string | null;
   expires_at: string | null;
-  message_kind: "text" | "image" | "video" | "voice" | "gif" | "location" | "contact" | "file" | "system";
+  message_kind:
+    "text" | "image" | "video" | "voice" | "gif" | "location" | "contact" | "file" | "system";
   metadata: Record<string, unknown>;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
@@ -136,6 +144,8 @@ function Chat({
   const [menu, setMenu] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recordingTimer = useRef<number | undefined>(undefined);
   const [typing, setTyping] = useState(false);
   const [online, setOnline] = useState(false);
   const [partnerDoll, setPartnerDoll] = useState(partnerDollId);
@@ -160,6 +170,9 @@ function Chat({
   const [chatTheme, setChatThemeState] = useState<ChatTheme>(() => getChatTheme(pairId));
   const [expiry, setExpiryState] = useState<ExpiryOption>(() => getExpiry(pairId));
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [vaultOpen, setVaultOpen] = useState<"pinned" | "saved" | null>(null);
+  const [searchMode, setSearchMode] = useState<"all" | "text" | "media" | "links">("all");
   const pendingReadBroadcast = useRef<string[]>([]);
   useEffect(() => {
     const onCallBack = (event: Event) => {
@@ -170,7 +183,10 @@ function Chat({
     return () => window.removeEventListener("jiv:start-call", onCallBack);
   }, []);
   useEffect(() => {
-    const refresh = () => { setChatThemeState(getChatTheme(pairId)); setExpiryState(getExpiry(pairId)); };
+    const refresh = () => {
+      setChatThemeState(getChatTheme(pairId));
+      setExpiryState(getExpiry(pairId));
+    };
     window.addEventListener("jiv:chat-preferences", refresh);
     return () => window.removeEventListener("jiv:chat-preferences", refresh);
   }, [pairId]);
@@ -181,7 +197,13 @@ function Chat({
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const voiceStartedAt = useRef(0);
-  useEffect(() => { try { setSavedIds(JSON.parse(localStorage.getItem("jiv:saved:" + pairId) || "[]")); } catch {} }, [pairId]);
+  useEffect(() => {
+    try {
+      setSavedIds(JSON.parse(localStorage.getItem("jiv:saved:" + pairId) || "[]"));
+    } catch (error) {
+      console.warn("Could not restore saved messages", error);
+    }
+  }, [pairId]);
   const key = ["messages", pairId] as const;
   const reactionsKey = ["message-reactions", pairId] as const;
   const readsKey = ["message-reads", pairId] as const;
@@ -376,12 +398,17 @@ function Chat({
           const incoming = payload.message as Message | undefined;
           if (!incoming?.id || incoming.pair_id !== pairId) return;
           if (payload.operation === "DELETE") {
-            qc.setQueryData<Message[]>(key, (current = []) => current.filter((m) => m.id !== incoming.id));
+            qc.setQueryData<Message[]>(key, (current = []) =>
+              current.filter((m) => m.id !== incoming.id),
+            );
             return;
           }
           qc.setQueryData<Message[]>(key, (current = []) => {
             const index = current.findIndex((m) => m.id === incoming.id);
-            if (index < 0) return [...current, incoming].sort((a, b) => a.created_at.localeCompare(b.created_at));
+            if (index < 0)
+              return [...current, incoming].sort((a, b) =>
+                a.created_at.localeCompare(b.created_at),
+              );
             const next = [...current];
             next[index] = incoming;
             return next;
@@ -585,8 +612,8 @@ function Chat({
           media_name: mediaName,
           expires_at: expiryTimestamp(expiry),
           message_kind: messageKind,
-          metadata,
-        } as any)
+          metadata: metadata as Json,
+        })
         .select()
         .single()
         .then(({ data, error }) => {
@@ -677,16 +704,25 @@ function Chat({
         mediaPath: path,
         mediaType: file.type,
         mediaName: file.name,
-        messageKind: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "voice" : "file",
+        messageKind: file.type.startsWith("image/")
+          ? "image"
+          : file.type.startsWith("video/")
+            ? "video"
+            : file.type.startsWith("audio/")
+              ? "voice"
+              : "file",
         metadata: { fileName: file.name, size: file.size, mimeType: file.type },
       });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
     }
   };
+  const stopVoice = () => {
+    if (mediaRef.current?.state === "recording") mediaRef.current.stop();
+  };
   const startVoice = async () => {
     if (recording) {
-      mediaRef.current?.stop();
+      stopVoice();
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -721,50 +757,144 @@ function Chat({
           metadata: { durationMs: Math.max(0, Date.now() - voiceStartedAt.current) },
         });
         setRecording(false);
+        setRecordingSeconds(0);
+        if (recordingTimer.current) {
+          window.clearInterval(recordingTimer.current);
+          recordingTimer.current = undefined;
+        }
       };
       mediaRef.current = rec;
       voiceStartedAt.current = Date.now();
+      setRecordingSeconds(0);
       rec.start();
       setRecording(true);
+      recordingTimer.current = window.setInterval(() => {
+        const seconds = Math.floor((Date.now() - voiceStartedAt.current) / 1000);
+        setRecordingSeconds(seconds);
+        if (seconds >= 120) stopVoice();
+      }, 250);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Microphone permission denied");
       setRecording(false);
     }
   };
+  const toggleSelect = (id: string) => {
+    setSelectedIds((current) =>
+      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+    );
+    setMenu(null);
+    setPicker(null);
+  };
+  const clearSelection = () => setSelectedIds([]);
+  const saveSelected = () => {
+    const next = Array.from(new Set([...savedIds, ...selectedIds]));
+    setSavedIds(next);
+    localStorage.setItem("jiv:saved:" + pairId, JSON.stringify(next));
+    toast.success(`${selectedIds.length} message${selectedIds.length === 1 ? "" : "s"} saved`);
+    clearSelection();
+  };
+  const forwardSelected = async () => {
+    const chosen = messages.filter((m) => selectedIds.includes(m.id));
+    if (!chosen.length) return;
+    try {
+      for (const m of chosen) {
+        await send.mutateAsync({
+          body: m.body,
+          replyTo: null,
+          mediaPath: m.media_path,
+          mediaType: m.media_type,
+          mediaName: m.media_name,
+          messageKind: m.message_kind,
+          metadata: { ...m.metadata, forwardedFromId: m.id, forwardedFromSenderId: m.sender_id },
+        });
+      }
+      toast.success(`${chosen.length} message${chosen.length === 1 ? "" : "s"} forwarded`);
+      clearSelection();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't forward messages");
+    }
+  };
   const toggleSave = (id: string) => {
     const next = savedIds.includes(id) ? savedIds.filter((x) => x !== id) : [...savedIds, id];
-    setSavedIds(next); localStorage.setItem("jiv:saved:" + pairId, JSON.stringify(next));
+    setSavedIds(next);
+    localStorage.setItem("jiv:saved:" + pairId, JSON.stringify(next));
     setMenu(null);
   };
   const copyMessage = async (m: Message) => {
-    if (!m.body) { toast.error("There is no text to copy"); return; }
-    try { await navigator.clipboard.writeText(m.body); toast.success("Copied"); } catch { toast.error("Couldn’t copy"); }
+    if (!m.body) {
+      toast.error("There is no text to copy");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(m.body);
+      toast.success("Copied");
+    } catch {
+      toast.error("Couldn’t copy");
+    }
     setMenu(null);
   };
   const shareMessage = async (m: Message) => {
     const text = m.body || m.media_name || "Shared from Jiv";
-    try { if (navigator.share) await navigator.share({ text }); else await navigator.clipboard.writeText(text); } catch {}
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch (error) {
+      if ((error as DOMException)?.name !== "AbortError")
+        toast.error("Couldn’t share this message");
+    }
     setMenu(null);
   };
   const pinMessage = useMutation({
     mutationFn: async (m: Message) => {
-      const { error } = await supabase.from("messages").update({ pinned_at: m.pinned_at ? null : new Date().toISOString(), pinned_by: m.pinned_at ? null : userId }).eq("id", m.id);
+      const { error } = await supabase
+        .from("messages")
+        .update({
+          pinned_at: m.pinned_at ? null : new Date().toISOString(),
+          pinned_by: m.pinned_at ? null : userId,
+        })
+        .eq("id", m.id);
       if (error) throw error;
     },
-    onSuccess: () => { setMenu(null); qc.invalidateQueries({ queryKey: key }); },
+    onSuccess: () => {
+      setMenu(null);
+      qc.invalidateQueries({ queryKey: key });
+    },
     onError: (e: Error) => toast.error(e.message),
   });
-  const sendRich = async (messageKind: Message["message_kind"], metadata: Record<string, unknown>, body = "") => {
-    await send.mutateAsync({ body, replyTo: replying?.id ?? null, mediaPath: null, mediaType: null, mediaName: null, messageKind, metadata });
+  const sendRich = async (
+    messageKind: Message["message_kind"],
+    metadata: Record<string, unknown>,
+    body = "",
+  ) => {
+    await send.mutateAsync({
+      body,
+      replyTo: replying?.id ?? null,
+      mediaPath: null,
+      mediaType: null,
+      mediaName: null,
+      messageKind,
+      metadata,
+    });
   };
   const sendGif = async (gif: GifChoice) => {
     await sendRich("gif", { url: gif.url, preview: gif.preview, title: gif.title });
   };
   const sendLocation = async () => {
-    if (!navigator.geolocation) { toast.error("Location isn't supported here"); return; }
+    if (!navigator.geolocation) {
+      toast.error("Location isn't supported here");
+      return;
+    }
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { void sendRich("location", { latitude: coords.latitude, longitude: coords.longitude, mapsUrl: `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}` }); },
-      () => { toast.error("Location permission was denied"); },
+      ({ coords }) => {
+        void sendRich("location", {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          mapsUrl: `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}`,
+        });
+      },
+      () => {
+        toast.error("Location permission was denied");
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   };
@@ -816,14 +946,59 @@ function Chat({
     }
   };
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
-  const filteredMessages = search.trim()
-    ? messages.filter((m) =>
-        `${m.body} ${m.media_name ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
-      )
-    : messages;
+  const formatRecordingTime = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const filteredMessages = messages.filter((m) => {
+    const matchesSearch =
+      !search.trim() ||
+      `${m.body} ${m.media_name ?? ""}`.toLowerCase().includes(search.trim().toLowerCase());
+    const matchesMode =
+      searchMode === "all" ||
+      (searchMode === "text" && m.message_kind === "text") ||
+      (searchMode === "media" &&
+        ["image", "video", "voice", "gif", "file"].includes(m.message_kind)) ||
+      (searchMode === "links" && /https?:\/\//i.test(m.body));
+    return matchesSearch && matchesMode;
+  });
+  const pinnedMessages = messages.filter((m) => m.pinned_at);
+  const savedMessages = messages.filter((m) => savedIds.includes(m.id));
   return (
-    <div className={`flex h-[100dvh] min-h-0 flex-col paper-grain text-ink text-sm ${chatTheme === "rose" ? "bg-rose/20" : chatTheme === "sage" ? "bg-sage/20" : chatTheme === "butter" ? "bg-butter/20" : "bg-paper"}`}>
+    <div
+      className={`flex h-[100dvh] min-h-0 flex-col paper-grain text-ink text-sm ${chatTheme === "rose" ? "bg-rose/20" : chatTheme === "sage" ? "bg-sage/20" : chatTheme === "butter" ? "bg-butter/20" : "bg-paper"}`}
+    >
       <div className="flex min-h-0 w-full grow flex-col">
+        {selectedIds.length > 0 && (
+          <div className="absolute inset-x-3 top-3 z-[60] flex items-center gap-2 rounded-2xl bg-cream px-3 py-2 shadow-lg ring-1 ring-line sm:left-auto sm:right-4 sm:w-[360px]">
+            <button
+              type="button"
+              onClick={clearSelection}
+              aria-label="Cancel selection"
+              className="rounded-full p-1.5 hover:bg-paper"
+            >
+              <X className="size-4" />
+            </button>
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em]">
+              {selectedIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={() => void forwardSelected()}
+              className="ml-auto rounded-xl bg-butter px-3 py-2 text-xs ring-1 ring-line"
+            >
+              Forward
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                saveSelected();
+                clearSelection();
+              }}
+              className="rounded-xl bg-paper px-3 py-2 text-xs ring-1 ring-line"
+            >
+              Save
+            </button>
+          </div>
+        )}
         <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
           <Link
             to="/partner-profile"
@@ -863,8 +1038,22 @@ function Chat({
               </p>
             </Link>
           </div>
-          <button type="button" aria-label="Start voice call" onClick={() => setCallStart({ kind: "voice", nonce: Date.now() })} className="absolute right-[132px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[144px]"><Phone className="size-3.5 text-ink-soft" /></button>
-          <button type="button" aria-label="Start video call" onClick={() => setCallStart({ kind: "video", nonce: Date.now() })} className="absolute right-[96px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[108px]"><Video className="size-3.5 text-ink-soft" /></button>
+          <button
+            type="button"
+            aria-label="Start voice call"
+            onClick={() => setCallStart({ kind: "voice", nonce: Date.now() })}
+            className="absolute right-[132px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[144px]"
+          >
+            <Phone className="size-3.5 text-ink-soft" />
+          </button>
+          <button
+            type="button"
+            aria-label="Start video call"
+            onClick={() => setCallStart({ kind: "video", nonce: Date.now() })}
+            className="absolute right-[96px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[108px]"
+          >
+            <Video className="size-3.5 text-ink-soft" />
+          </button>
           <button
             type="button"
             aria-label="Search conversation"
@@ -873,8 +1062,38 @@ function Chat({
           >
             <Search className="size-3.5 text-ink-soft" />
           </button>
-          <button type="button" aria-label="Chat settings" onClick={() => setOptionsOpen(v => !v)} className="absolute right-[84px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[92px]"><Settings2 className="size-3.5 text-ink-soft" /></button>
-          <button type="button" aria-label="Shared media" onClick={() => setMediaOpen(true)} className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"><Images className="size-3.5 text-ink-soft" /></button>
+          <button
+            type="button"
+            aria-label="Chat settings"
+            onClick={() => setOptionsOpen((v) => !v)}
+            className="absolute right-[84px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[92px]"
+          >
+            <Settings2 className="size-3.5 text-ink-soft" />
+          </button>
+          <button
+            type="button"
+            aria-label="Shared media"
+            onClick={() => setMediaOpen(true)}
+            className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"
+          >
+            <Images className="size-3.5 text-ink-soft" />
+          </button>
+          <div className="absolute right-[170px] top-[calc(50%+34px)] hidden gap-1 sm:flex">
+            <button
+              type="button"
+              onClick={() => setVaultOpen("pinned")}
+              className="rounded-full bg-cream/80 px-2 py-1 font-mono text-[8px] uppercase tracking-wider ring-1 ring-line"
+            >
+              📌 {pinnedMessages.length}
+            </button>
+            <button
+              type="button"
+              onClick={() => setVaultOpen("saved")}
+              className="rounded-full bg-cream/80 px-2 py-1 font-mono text-[8px] uppercase tracking-wider ring-1 ring-line"
+            >
+              🔖 {savedMessages.length}
+            </button>
+          </div>
         </header>
         {searchOpen && (
           <div className="px-4 pb-2">
@@ -892,10 +1111,82 @@ function Chat({
                 <X className="size-3.5 text-ink-soft" />
               </button>
             </div>
+            <div className="mt-1 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {(
+                [
+                  ["all", "All"],
+                  ["text", "Text"],
+                  ["media", "Media"],
+                  ["links", "Links"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setSearchMode(value)}
+                  className={`shrink-0 rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider ring-1 ring-line ${searchMode === value ? "bg-butter" : "bg-cream/50"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         {optionsOpen && <ChatOptionsPanel pairId={pairId} onClose={() => setOptionsOpen(false)} />}
         {mediaOpen && <SharedMediaPanel messages={messages} onClose={() => setMediaOpen(false)} />}
+        {(vaultOpen === "pinned" || vaultOpen === "saved") && (
+          <div className="absolute inset-0 z-50 flex items-end bg-ink/10 backdrop-blur-sm sm:items-center sm:justify-center">
+            <button
+              className="absolute inset-0"
+              aria-label="Close vault"
+              onClick={() => setVaultOpen(null)}
+            />
+            <section className="relative max-h-[78dvh] w-full max-w-xl overflow-y-auto rounded-t-[30px] bg-paper p-5 shadow-xl ring-1 ring-line sm:rounded-[30px]">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className={mono}>
+                    {vaultOpen === "pinned" ? "📌 together" : "🔖 your little keepsakes"}
+                  </p>
+                  <p className="mt-1 font-display text-2xl italic">
+                    {vaultOpen === "pinned" ? "Pinned messages" : "Saved messages"}
+                  </p>
+                </div>
+                <button
+                  onClick={() => setVaultOpen(null)}
+                  className="rounded-full bg-cream p-2 ring-1 ring-line"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+              <div className="mt-4 space-y-2">
+                {(vaultOpen === "pinned" ? pinnedMessages : savedMessages).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setVaultOpen(null);
+                      setSearch("");
+                      requestAnimationFrame(() =>
+                        document
+                          .getElementById(`jiv-message-${m.id}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+                      );
+                    }}
+                    className="w-full rounded-2xl bg-cream/60 p-3 text-left ring-1 ring-line hover:bg-cream"
+                  >
+                    <p className="text-xs leading-relaxed">{replyText(m)}</p>
+                    <p className={mono}>{format(new Date(m.created_at), "MMM d · h:mm a")}</p>
+                  </button>
+                ))}
+                {(vaultOpen === "pinned" ? pinnedMessages : savedMessages).length === 0 && (
+                  <p className="rounded-2xl bg-cream/50 p-6 text-center font-display italic text-ink-soft">
+                    Nothing here yet.
+                  </p>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
         <main
           ref={messagesViewport}
           onScroll={(e) => {
@@ -943,18 +1234,33 @@ function Chat({
                       </p>
                     )}
                     <div
+                      id={`jiv-message-${m.id}`}
                       className={`flex ${mine ? "justify-end" : "justify-start"} ${grouped ? "py-px" : "py-0.5"}`}
                     >
                       <div className="relative max-w-[82%]">
                         {quoted && (
-                          <div className="mb-1 rounded-xl bg-cream/55 px-3 py-2 text-xs ring-1 ring-line">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              document
+                                .getElementById(`jiv-message-${quoted.id}`)
+                                ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                            }
+                            className="mb-1 block w-full rounded-xl bg-cream/55 px-3 py-2 text-left text-xs ring-1 ring-line hover:bg-cream"
+                          >
                             <span className={mono}>replying to</span>
                             <p className="mt-1 truncate">{replyText(quoted)}</p>
-                          </div>
+                          </button>
                         )}
                         <div
-                          className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${grouped ? "mb-0" : ""} ${mine ? "bg-rose/45" : "bg-sage/35"}`}
+                          className={`rounded-[22px] px-4 py-2 ring-1 ring-cream/50 ${grouped ? "mb-0" : ""} ${mine ? "bg-rose/45" : "bg-sage/35"} ${selectedIds.includes(m.id) ? "ring-2 ring-terra/60 shadow-md" : ""}`}
+                          onClick={() => selectedIds.length > 0 && toggleSelect(m.id)}
                         >
+                          {typeof m.metadata?.["forwardedFromId"] === "string" && !m.deleted_at && (
+                            <p className="mb-1 font-mono text-[8px] uppercase tracking-[0.18em] text-ink-soft">
+                              ↗ forwarded
+                            </p>
+                          )}
                           {m.deleted_at ? (
                             <p className="italic text-ink-soft">This message was deleted.</p>
                           ) : m.message_kind !== "text" ? (
@@ -1035,11 +1341,58 @@ function Chat({
                         )}
                         {menu === m.id && (
                           <div className="absolute right-0 z-20 mt-1 w-40 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
-                            <button onClick={() => pinMessage.mutate(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">📌 {m.pinned_at ? "Unpin" : "Pin message"}</button>
-                            <button onClick={() => toggleSave(m.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">🔖 {savedIds.includes(m.id) ? "Unsave" : "Save"}</button>
-                            <button onClick={() => void copyMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Copy className="size-3" /> Copy</button>
-                            <button onClick={() => void shareMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Send className="size-3" /> Share</button>
-                            {mine && <><button onClick={() => { setEditing(m); setDraft(m.body); setMenu(null); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Pencil className="size-3" /> Edit</button><button onClick={() => { if (window.confirm("Delete this message?")) remove.mutate(m.id); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"><Trash2 className="size-3" /> Delete</button></>}
+                            <button
+                              onClick={() => pinMessage.mutate(m)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              📌 {m.pinned_at ? "Unpin" : "Pin message"}
+                            </button>
+                            <button
+                              onClick={() => toggleSelect(m.id)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              ☑️ Select
+                            </button>
+                            <button
+                              onClick={() => toggleSave(m.id)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              🔖 {savedIds.includes(m.id) ? "Unsave" : "Save"}
+                            </button>
+                            <button
+                              onClick={() => void copyMessage(m)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              <Copy className="size-3" /> Copy
+                            </button>
+                            <button
+                              onClick={() => void shareMessage(m)}
+                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                            >
+                              <Send className="size-3" /> Share
+                            </button>
+                            {mine && (
+                              <>
+                                <button
+                                  onClick={() => {
+                                    setEditing(m);
+                                    setDraft(m.body);
+                                    setMenu(null);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
+                                >
+                                  <Pencil className="size-3" /> Edit
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    if (window.confirm("Delete this message?")) remove.mutate(m.id);
+                                  }}
+                                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"
+                                >
+                                  <Trash2 className="size-3" /> Delete
+                                </button>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1065,6 +1418,23 @@ function Chat({
               </button>
             </div>
           )}
+          {recording && (
+            <div className="mb-2 flex items-center justify-between rounded-2xl bg-rose/30 px-3 py-2 ring-1 ring-line">
+              <div className="flex items-center gap-2">
+                <span className="size-2 animate-pulse rounded-full bg-terra" />
+                <span className={mono}>
+                  recording · {formatRecordingTime(recordingSeconds)} / 2:00
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={stopVoice}
+                className="rounded-full bg-cream px-2.5 py-1 text-[10px] ring-1 ring-line"
+              >
+                Stop & send
+              </button>
+            </div>
+          )}
           {editing && (
             <div className="mb-2 flex items-center justify-between rounded-2xl bg-cream/65 px-3 py-2 ring-1 ring-line">
               <p className={mono}>editing message</p>
@@ -1079,10 +1449,42 @@ function Chat({
             </div>
           )}
           <div className="mb-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <div className="relative shrink-0"><button type="button" onClick={() => setGifOpen(v => !v)} className="rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line">GIF</button>{gifOpen && <GifPicker onSelect={(gif) => { void sendGif(gif); }} onClose={() => setGifOpen(false)} />}</div>
-            <button type="button" onClick={() => void sendLocation()} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><MapPin className="mr-1 inline size-3" />Location</button>
-            <button type="button" onClick={() => void sendContact()} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><Contact className="mr-1 inline size-3" />Contact</button>
-            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">auto-delete: {expiry === "off" ? "off" : expiry}</span>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setGifOpen((v) => !v)}
+                className="rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"
+              >
+                GIF
+              </button>
+              {gifOpen && (
+                <GifPicker
+                  onSelect={(gif) => {
+                    void sendGif(gif);
+                  }}
+                  onClose={() => setGifOpen(false)}
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => void sendLocation()}
+              className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"
+            >
+              <MapPin className="mr-1 inline size-3" />
+              Location
+            </button>
+            <button
+              type="button"
+              onClick={() => void sendContact()}
+              className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"
+            >
+              <Contact className="mr-1 inline size-3" />
+              Contact
+            </button>
+            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">
+              auto-delete: {expiry === "off" ? "off" : expiry}
+            </span>
           </div>
           <div className="flex items-end gap-2">
             <button
@@ -1136,7 +1538,14 @@ function Chat({
             photos · videos · voice · replies · reactions · edit · delete · seen
           </p>
         </div>
-        <CallOverlay pairId={pairId} userId={userId} partnerId={partnerId} partnerName={partnerName} externalStart={callStart} onExternalStartConsumed={() => setCallStart(null)} />
+        <CallOverlay
+          pairId={pairId}
+          userId={userId}
+          partnerId={partnerId}
+          partnerName={partnerName}
+          externalStart={callStart}
+          onExternalStartConsumed={() => setCallStart(null)}
+        />
       </div>
     </div>
   );
@@ -1148,60 +1557,163 @@ function RichMessageBubble({ message }: { message: Message }) {
     const status = typeof data["callStatus"] === "string" ? data["callStatus"] : "completed";
     const seconds = typeof data["durationSeconds"] === "number" ? data["durationSeconds"] : 0;
     const label = callKind === "video" ? "Video call" : "Voice call";
-    const statusLabel = status === "completed" ? (seconds > 0 ? formatCallDuration(seconds) : "Call ended") : status === "declined" ? "Declined" : status === "cancelled" ? "Cancelled" : status === "no_answer" ? "No answer" : "Missed";
+    const statusLabel =
+      status === "completed"
+        ? seconds > 0
+          ? formatCallDuration(seconds)
+          : "Call ended"
+        : status === "declined"
+          ? "Declined"
+          : status === "cancelled"
+            ? "Cancelled"
+            : status === "no_answer"
+              ? "No answer"
+              : "Missed";
     return (
       <div className="min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60">
         <div className="flex items-center gap-3">
-          <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${callKind === "video" ? "bg-sage/45" : "bg-rose/45"}`}>
-            {callKind === "video" ? <Video className="size-4 text-ink-soft" /> : <PhoneCall className="size-4 text-terra" />}
+          <div
+            className={`grid size-10 shrink-0 place-items-center rounded-xl ${callKind === "video" ? "bg-sage/45" : "bg-rose/45"}`}
+          >
+            {callKind === "video" ? (
+              <Video className="size-4 text-ink-soft" />
+            ) : (
+              <PhoneCall className="size-4 text-terra" />
+            )}
           </div>
           <div className="min-w-0 grow">
             <p className="font-display text-lg italic">{label}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink-soft"><Clock3 className="size-3" />{statusLabel}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-[10px] text-ink-soft">
+              <Clock3 className="size-3" />
+              {statusLabel}
+            </p>
           </div>
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("jiv:start-call", { detail: { kind: callKind } }))} className="rounded-full bg-cream px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.14em] ring-1 ring-line hover:bg-paper">Call back</button>
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent("jiv:start-call", { detail: { kind: callKind } }),
+              )
+            }
+            className="rounded-full bg-cream px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.14em] ring-1 ring-line hover:bg-paper"
+          >
+            Call back
+          </button>
         </div>
       </div>
     );
   }
   if (message.message_kind === "gif") {
-    const url = typeof data['url'] === "string" ? data['url'] : "";
-    return url ? <img src={url} alt={typeof data['title'] === "string" ? data['title'] : "GIF"} className="max-h-64 max-w-full rounded-xl object-cover" loading="lazy" /> : <p className="italic text-ink-soft">GIF unavailable</p>;
+    const url = typeof data["url"] === "string" ? data["url"] : "";
+    return url ? (
+      <img
+        src={url}
+        alt={typeof data["title"] === "string" ? data["title"] : "GIF"}
+        className="max-h-64 max-w-full rounded-xl object-cover"
+        loading="lazy"
+      />
+    ) : (
+      <p className="italic text-ink-soft">GIF unavailable</p>
+    );
   }
   if (message.message_kind === "location") {
-    const mapsUrl = typeof data['mapsUrl'] === "string" ? data['mapsUrl'] : "";
-    return <a href={mapsUrl} target="_blank" rel="noreferrer" className="block min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60 hover:bg-paper"><div className="mb-2 grid size-9 place-items-center rounded-xl bg-rose/45"><MapPin className="size-4 text-terra" /></div><p className="font-display text-lg italic">Shared location</p><p className="mt-1 text-xs text-ink-soft">Open in Google Maps ↗</p></a>;
+    const mapsUrl = typeof data["mapsUrl"] === "string" ? data["mapsUrl"] : "";
+    return (
+      <a
+        href={mapsUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="block min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60 hover:bg-paper"
+      >
+        <div className="mb-2 grid size-9 place-items-center rounded-xl bg-rose/45">
+          <MapPin className="size-4 text-terra" />
+        </div>
+        <p className="font-display text-lg italic">Shared location</p>
+        <p className="mt-1 text-xs text-ink-soft">Open in Google Maps ↗</p>
+      </a>
+    );
   }
   if (message.message_kind === "contact") {
-    const name = typeof data['name'] === "string" ? data['name'] : "Contact";
-    const phone = typeof data['phone'] === "string" ? data['phone'] : "";
-    return <div className="min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60"><div className="grid size-9 place-items-center rounded-xl bg-sage/45"><Contact className="size-4 text-ink-soft" /></div><p className="mt-2 font-display text-lg italic">{name}</p>{phone && <a href={`tel:${phone}`} className="mt-1 block text-xs text-terra underline-offset-2 hover:underline">{phone}</a>}</div>;
+    const name = typeof data["name"] === "string" ? data["name"] : "Contact";
+    const phone = typeof data["phone"] === "string" ? data["phone"] : "";
+    return (
+      <div className="min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60">
+        <div className="grid size-9 place-items-center rounded-xl bg-sage/45">
+          <Contact className="size-4 text-ink-soft" />
+        </div>
+        <p className="mt-2 font-display text-lg italic">{name}</p>
+        {phone && (
+          <a
+            href={`tel:${phone}`}
+            className="mt-1 block text-xs text-terra underline-offset-2 hover:underline"
+          >
+            {phone}
+          </a>
+        )}
+      </div>
+    );
   }
   if (message.message_kind === "voice" && message.media_path) return <MediaBubble m={message} />;
-  if (message.message_kind === "file" && message.media_path) return <FileBubble message={message} />;
+  if (message.message_kind === "file" && message.media_path)
+    return <FileBubble message={message} />;
   if (message.media_path) return <MediaBubble m={message} />;
-  return <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body || "Shared something"}</p>;
+  return (
+    <p className="whitespace-pre-wrap break-words leading-relaxed">
+      {message.body || "Shared something"}
+    </p>
+  );
 }
 
 function formatCallDuration(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));
   const m = Math.floor(s / 60);
   const sec = s % 60;
-  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} · call ended` : `${m}:${String(sec).padStart(2, "0")}`;
+  return m >= 60
+    ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} · call ended`
+    : `${m}:${String(sec).padStart(2, "0")}`;
 }
 
 function FileBubble({ message }: { message: Message }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!message.media_path) return;
-    supabase.storage.from("chat-media").createSignedUrl(message.media_path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null));
+    supabase.storage
+      .from("chat-media")
+      .createSignedUrl(message.media_path, 3600)
+      .then(({ data }) => setUrl(data?.signedUrl ?? null));
   }, [message.media_path]);
-  const name = typeof message.metadata?.['fileName'] === "string" ? message.metadata['fileName'] as string : message.media_name ?? "Shared file";
-  return <div className="flex min-w-56 items-center gap-3 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60"><div className="grid size-10 shrink-0 place-items-center rounded-xl bg-butter/60"><FileText className="size-4 text-ink-soft" /></div><div className="min-w-0 grow"><p className="truncate text-xs font-medium">{name}</p><p className="mt-1 text-[10px] text-ink-soft">{message.media_type ?? "file"}</p></div>{url && <a href={url} target="_blank" rel="noreferrer" download={name} aria-label={`Download ${name}`} className="rounded-full bg-cream p-2 ring-1 ring-line"><Download className="size-3.5 text-ink-soft" /></a>}</div>;
+  const name =
+    typeof message.metadata?.["fileName"] === "string"
+      ? (message.metadata["fileName"] as string)
+      : (message.media_name ?? "Shared file");
+  return (
+    <div className="flex min-w-56 items-center gap-3 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60">
+      <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-butter/60">
+        <FileText className="size-4 text-ink-soft" />
+      </div>
+      <div className="min-w-0 grow">
+        <p className="truncate text-xs font-medium">{name}</p>
+        <p className="mt-1 text-[10px] text-ink-soft">{message.media_type ?? "file"}</p>
+      </div>
+      {url && (
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          download={name}
+          aria-label={`Download ${name}`}
+          className="rounded-full bg-cream p-2 ring-1 ring-line"
+        >
+          <Download className="size-3.5 text-ink-soft" />
+        </a>
+      )}
+    </div>
+  );
 }
 
 function MediaBubble({ m }: { m: Message }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   useEffect(() => {
     if (!m.media_path) return;
     supabase.storage
@@ -1212,11 +1724,41 @@ function MediaBubble({ m }: { m: Message }) {
   if (!url) return <p className="italic text-ink-soft">Loading media…</p>;
   if (m.media_type?.startsWith("image/"))
     return (
-      <img
-        src={url}
-        alt={m.media_name ?? "Shared photo"}
-        className="max-h-80 max-w-full rounded-xl object-cover"
-      />
+      <>
+        <button
+          type="button"
+          onClick={() => setPreviewOpen(true)}
+          className="block overflow-hidden rounded-xl ring-1 ring-line/40 transition-transform hover:scale-[1.01] active:scale-[.99]"
+        >
+          <img
+            src={url}
+            alt={m.media_name ?? "Shared photo"}
+            className="max-h-80 max-w-full object-cover"
+          />
+        </button>
+        {previewOpen && (
+          <div
+            className="fixed inset-0 z-[90] grid place-items-center bg-ink/55 p-4 backdrop-blur-sm"
+            onClick={() => setPreviewOpen(false)}
+          >
+            <div className="relative max-h-[92dvh] max-w-[96vw]">
+              <button
+                type="button"
+                aria-label="Close media preview"
+                onClick={() => setPreviewOpen(false)}
+                className="absolute right-2 top-2 z-10 rounded-full bg-paper/90 p-2 shadow ring-1 ring-line"
+              >
+                <X className="size-4" />
+              </button>
+              <img
+                src={url}
+                alt={m.media_name ?? "Shared photo"}
+                className="max-h-[88dvh] max-w-[94vw] rounded-2xl object-contain shadow-2xl"
+              />
+            </div>
+          </div>
+        )}
+      </>
     );
   if (m.media_type?.startsWith("video/"))
     return <video src={url} controls playsInline className="max-h-80 max-w-full rounded-xl" />;
