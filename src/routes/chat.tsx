@@ -104,6 +104,7 @@ function ChatRoute() {
       pairId={data.pair.id}
       userId={userId!}
       partnerName={data.partner?.display_name ?? "your person"}
+      partnerId={data.partner?.id ?? ""}
       partnerGender={data.partner?.gender ?? null}
       partnerDollId={data.partner?.doll_id ?? 1}
     />
@@ -114,12 +115,14 @@ function Chat({
   pairId,
   userId,
   partnerName,
+  partnerId,
   partnerGender,
   partnerDollId,
 }: {
   pairId: string;
   userId: string;
   partnerName: string;
+  partnerId: string;
   partnerGender: string | null;
   partnerDollId: number;
 }) {
@@ -1123,7 +1126,7 @@ function Chat({
             photos · videos · voice · replies · reactions · edit · delete · seen
           </p>
         </div>
-        <CallOverlay pairId={pairId} userId={userId} partnerName={partnerName} externalStart={callStart} onExternalStartConsumed={() => setCallStart(null)} />
+        <CallOverlay pairId={pairId} userId={userId} partnerId={partnerId} partnerName={partnerName} externalStart={callStart} onExternalStartConsumed={() => setCallStart(null)} />
       </div>
     </div>
   );
