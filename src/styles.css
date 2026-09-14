@@ -630,3 +630,49 @@ html.jiv-no-motion *::after {
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+
+/* Final responsive/interaction hardening. */
+html {
+  min-height: 100%;
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+body {
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
+}
+#root {
+  min-height: 100dvh;
+}
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+::selection {
+  background: color-mix(in oklab, var(--terra) 24%, transparent);
+  color: var(--ink);
+}
+.jiv-safe-bottom {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.jiv-safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+@media (max-width: 640px) {
+  .min-h-screen {
+    min-height: 100dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html * {
+    scroll-behavior: auto !important;
+  }
+}

@@ -236,11 +236,13 @@ function CyclePage() {
   const completedEntries = entries.filter((e) => e.end_date);
   const cycleGaps = entries
     .slice(0, -1)
-    .map(
-      (e, i) =>
-        differenceInCalendarDays(parseISO(entries[i + 1].start_date), parseISO(e.start_date)) * -1,
-    )
-    .filter((days) => days > 0);
+    .map((e, i) => {
+      const next = entries[i + 1];
+      return next
+        ? differenceInCalendarDays(parseISO(next.start_date), parseISO(e.start_date)) * -1
+        : null;
+    })
+    .filter((days): days is number => days !== null && days > 0);
   const averageCycle = cycleGaps.length
     ? Math.round(cycleGaps.reduce((sum, days) => sum + days, 0) / cycleGaps.length)
     : null;
@@ -414,7 +416,9 @@ function CyclePage() {
             <div className="flex items-end justify-between gap-3">
               <div>
                 <p className={mono}>recent cycles</p>
-                <p className="mt-1 font-display text-lg italic">a little timeline of what you've logged</p>
+                <p className="mt-1 font-display text-lg italic">
+                  a little timeline of what you've logged
+                </p>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-soft">
                 last {Math.min(entries.length, 6)}
@@ -426,14 +430,13 @@ function CyclePage() {
                   const duration = e.end_date
                     ? differenceInCalendarDays(parseISO(e.end_date), parseISO(e.start_date)) + 1
                     : null;
+                  const next = entries[index + 1];
                   const gap =
-                    index < entries.length - 1
-                      ? differenceInCalendarDays(
-                          parseISO(e.start_date),
-                          parseISO(entries[index + 1].start_date),
-                        )
+                    index < entries.length - 1 && next
+                      ? differenceInCalendarDays(parseISO(e.start_date), parseISO(next.start_date))
                       : null;
-                  const differsFromUsual = gap !== null && Math.abs(gap - settings.cycle_length) >= 8;
+                  const differsFromUsual =
+                    gap !== null && Math.abs(gap - settings.cycle_length) >= 8;
                   const width = duration ? Math.min(100, Math.max(18, duration * 10)) : 18;
                   return (
                     <div key={e.id} className="rounded-2xl bg-cream/45 p-3 ring-1 ring-cream/40">
@@ -447,7 +450,10 @@ function CyclePage() {
                         </div>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-sage/20">
-                        <div className="h-full rounded-full bg-terra/55" style={{ width: `${width}%` }} />
+                        <div
+                          className="h-full rounded-full bg-terra/55"
+                          style={{ width: `${width}%` }}
+                        />
                       </div>
                       {differsFromUsual && (
                         <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-ink-soft">
@@ -464,7 +470,8 @@ function CyclePage() {
               </p>
             )}
             <p className="mt-3 font-mono text-[9px] leading-relaxed tracking-[0.06em] text-ink-soft">
-              The bars show recorded bleeding length; gaps compare start dates. This is just your logged history, not a medical interpretation.
+              The bars show recorded bleeding length; gaps compare start dates. This is just your
+              logged history, not a medical interpretation.
             </p>
           </div>
         </section>
