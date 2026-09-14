@@ -81,7 +81,7 @@ function SettingsPage() {
               <button
                 key={id}
                 type="button"
-                onClick={() => applyTheme(id)}
+                onClick={() => applyTheme(id ?? "paper")}
                 className={`rounded-2xl px-3 py-3 text-left ring-1 ring-line ${theme === id ? "bg-terra text-paper ring-terra" : "bg-paper/70 text-ink hover:bg-cream"}`}
               >
                 <span className="text-lg">{emoji}</span>
