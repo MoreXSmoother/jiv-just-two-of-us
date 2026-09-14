@@ -77,7 +77,7 @@ function SettingsPage() {
               ["sage", "Sage", "🌿"],
               ["lavender", "Lavender", "💜"],
               ["night", "Night", "🌙"],
-            ].map(([id, label, emoji]: [string, string, string]) => (
+            ].map(([id, label, emoji]) => (
               <button
                 key={id}
                 type="button"
