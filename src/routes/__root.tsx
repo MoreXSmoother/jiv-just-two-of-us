@@ -14,7 +14,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { useSession } from "@/hooks/use-session";
 import { JivLogo } from "@/components/jiv-logo";
-import { JivPresenceBridge } from "@/components/jiv-presence-bridge";
 
 function NotFoundComponent() {
   return (
@@ -165,7 +164,6 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <JivPresenceBridge />
       <div className="app-ready">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
