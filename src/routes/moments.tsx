@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { ArrowLeft, Heart, RefreshCw, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +49,6 @@ function MomentsPage() {
 }
 
 function Moments({ userId, partnerName, memories, notes, moods, daily, dates, pairId }: { userId: string; partnerName: string; memories: MemoryWithUrl[]; notes: Note[]; moods: Mood[]; daily: Daily[]; dates: UsDate[]; pairId: string }) {
-  const queryClient = useQueryClient();
   const today = todayUtc();
   const [dropIndex, setDropIndex] = useState(() => { try { return Number(localStorage.getItem(`jiv:drop:${pairId}`) ?? "-1"); } catch { return -1; } });
   const promptIndex = useMemo(() => Math.floor(Date.parse(`${today}T00:00:00Z`) / 86400000) % COUPLE_PROMPTS.length, [today]);
@@ -65,11 +64,12 @@ function Moments({ userId, partnerName, memories, notes, moods, daily, dates, pa
   const theirMood = moods.find((m) => m.user_id !== userId && m.day === today);
   const sharedAnswer = daily.filter((x) => x.day === today).length > 1;
   const selectedDrop = dropIndex >= 0 ? COUPLE_PROMPTS[dropIndex % COUPLE_PROMPTS.length] : null;
+  const promptMarker = `✨ Couple prompt · ${COUPLE_PROMPTS[promptIndex]}`;
+  const alreadyAnsweredPrompt = notes.some((x) => x.author_id === userId && x.body.startsWith(promptMarker));
 
-  const drop = useMutation({ mutationFn: async (text: string) => { const { error } = await supabase.from("notes").insert({ pair_id: pairId, author_id: userId, body: `✨ Surprise drop · ${text}` }); if (error) throw error; }, onSuccess: () => { toast.success("Dropped a little surprise for you two"); } , onError: (e: Error) => toast.error(e.message) });
-  const answer = useMutation({ mutationFn: async (text: string) => { const { error } = await supabase.from("daily_answers").upsert({ pair_id: pairId, user_id: userId, day: today, prompt_id: `jiv-couple-${promptIndex}`, answer: text }, { onConflict: "pair_id,user_id,day" }); if (error) throw error; }, onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["moments-daily", pairId] }); toast.success("Saved between the two of you"); }, onError: (e: Error) => toast.error(e.message) });
+  const drop = useMutation({ mutationFn: async (text: string) => { const { error } = await supabase.from("notes").insert({ pair_id: pairId, author_id: userId, body: `✨ Surprise drop · ${text}` }); if (error) throw error; }, onSuccess: () => toast.success("Dropped a little surprise for you two"), onError: (e: Error) => toast.error(e.message) });
+  const answer = useMutation({ mutationFn: async (text: string) => { const { error } = await supabase.from("notes").insert({ pair_id: pairId, author_id: userId, body: `${promptMarker}\n${text}` }); if (error) throw error; }, onSuccess: () => { toast.success("Saved between the two of you"); }, onError: (e: Error) => toast.error(e.message) });
   const [promptDraft, setPromptDraft] = useState("");
-  const alreadyAnsweredPrompt = daily.some((x) => x.user_id === userId && x.day === today && x.prompt_id === `jiv-couple-${promptIndex}`);
 
   function newDrop() { const next = Math.floor(Math.random() * COUPLE_PROMPTS.length); setDropIndex(next); try { localStorage.setItem(`jiv:drop:${pairId}`, String(next)); } catch {} }
 
@@ -82,7 +82,7 @@ function Moments({ userId, partnerName, memories, notes, moods, daily, dates, pa
       <section className="rise rounded-[28px] bg-rose/25 p-6 [animation-delay:140ms]"><p className={mono}>couple prompt</p><p className="mt-3 font-display text-xl italic leading-snug">{COUPLE_PROMPTS[promptIndex]}</p>{alreadyAnsweredPrompt ? <p className="mt-4 font-display italic text-ink-soft">You answered this one. Let the other half of you find it.</p> : <div className="mt-4 space-y-3"><textarea value={promptDraft} onChange={(e) => setPromptDraft(e.target.value)} rows={3} placeholder="Write the honest little answer…" className="w-full rounded-2xl bg-cream/65 px-4 py-3 leading-relaxed ring-1 ring-cream/60 outline-none placeholder:text-ink-soft/65 focus:ring-terra/30"/><button onClick={() => answer.mutate(promptDraft.trim())} disabled={!promptDraft.trim() || answer.isPending} className={chip}>{answer.isPending ? "saving…" : "answer privately between us"}</button></div>}</section>
       <section className="rise rounded-[28px] bg-cream/55 p-6 [animation-delay:180ms]"><div className="flex items-center justify-between"><p className={mono}>memory capsule</p><span className={mono}>{memories.length ? "opened from your story" : "waiting for your first memory"}</span></div>{capsule ? <><MemoryLine memory={capsule} /><p className="mt-3 text-xs leading-relaxed text-ink-soft">A little piece of your story, resurfaced on purpose. Come back another day and the capsule changes.</p></> : <p className="mt-3 font-display text-lg italic text-ink-soft">Add a memory and Jiv will start keeping these little capsules for you.</p>}</section>
       <section className="rise rounded-[28px] bg-butter/45 p-6 [animation-delay:220ms]"><p className={mono}>on this day</p>{onThisDay.length ? onThisDay.map((m) => <MemoryLine key={m.id} memory={m} />) : <p className="mt-3 font-display text-lg italic text-ink-soft">Nothing tucked here yet. One day, this page will surprise you.</p>}</section>
-      <section className="rise rounded-[28px] bg-cream/55 p-6 [animation-delay:260ms]"><p className={mono}>the latest little things</p>{latestNote && <div className="mt-3 rounded-2xl bg-paper/65 p-4"><p className="font-display text-lg italic">{latestNote.body}</p><p className={`mt-2 ${mono}`}>a note</p></div>}{latestMemory && <MemoryLine memory={latestMemory} />}</section>
+      <section className="rise rounded-[28px] bg-cream/55 p-6 [animation-delay:260ms]"><p className={mono}>the latest little things</p>{latestNote && <div className="mt-3 rounded-2xl bg-paper/65 p-4"><p className="whitespace-pre-line font-display text-lg italic">{latestNote.body}</p><p className={`mt-2 ${mono}`}>a note</p></div>}{latestMemory && <MemoryLine memory={latestMemory} />}</section>
       <section className="rise rounded-[28px] bg-cream/55 p-6 [animation-delay:300ms]"><p className={mono}>next little thing</p>{upcoming ? <><p className="mt-2 font-display text-lg italic">{upcoming.title}</p><p className="mt-1 text-ink-soft">{format(parseISO(upcoming.on_date), "d MMMM yyyy")}</p></> : <p className="mt-2 font-display italic text-ink-soft">Nothing scheduled yet.</p>}</section>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"><QuickLink to="/daily" label="daily" /><QuickLink to="/fun" label="play together" /><QuickLink to="/memories" label="memories" /><QuickLink to="/us" label="our story" /></div>
     </div></div></div>;
