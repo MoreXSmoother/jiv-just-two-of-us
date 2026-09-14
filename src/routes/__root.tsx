@@ -156,7 +156,8 @@ function RootComponent() {
     const applyAppearance = () => {
       const html = document.documentElement;
       html.dataset["jivTheme"] = localStorage.getItem("jiv:theme") || "paper";
-      html.dataset["jivEyeComfort"] = localStorage.getItem("jiv:eye-comfort") === "on" ? "on" : "off";
+      html.dataset["jivEyeComfort"] =
+        localStorage.getItem("jiv:eye-comfort") === "on" ? "on" : "off";
       html.classList.toggle("jiv-no-motion", localStorage.getItem("jiv:animations") === "off");
       html.classList.toggle(
         "jiv-reduced-motion",
