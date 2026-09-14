@@ -14,7 +14,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { useSession } from "@/hooks/use-session";
 import { JivLogo } from "@/components/jiv-logo";
-import { AppLockGate } from "@/components/app-lock-gate";
 
 function NotFoundComponent() {
   return (
@@ -177,7 +176,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <div className="app-ready">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <AppLockGate><Outlet /></AppLockGate>
+        <Outlet />
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>
