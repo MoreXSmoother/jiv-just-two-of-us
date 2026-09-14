@@ -21,6 +21,12 @@ function SettingsPage() {
   const [reduced, setReduced] = useState(
     () => typeof window !== "undefined" && localStorage.getItem("jiv:reduced-motion") === "on",
   );
+  const [theme, setTheme] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("jiv:theme") || "paper" : "paper",
+  );
+  const [eyeComfort, setEyeComfort] = useState(
+    () => typeof window !== "undefined" && localStorage.getItem("jiv:eye-comfort") === "on",
+  );
   useEffect(() => {
     if (session === null) navigate({ to: "/auth" });
   }, [session, navigate]);
@@ -132,6 +138,60 @@ function SettingsPage() {
               className={toggle}
               checked={reduced}
               onChange={(e) => saveAnimations(animations, e.target.checked)}
+            />
+          </label>
+        </section>
+        <section className={`${card} mt-4 bg-sage/25`}>
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 place-items-center rounded-2xl bg-cream ring-1 ring-line">
+              <Palette className="size-5 text-terra" />
+            </span>
+            <div>
+              <p className={mono}>appearance</p>
+              <p className="font-display text-xl italic">Make Jiv yours</p>
+            </div>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[
+              ["paper", "📖 Original"],
+              ["rose", "🌹 Rose"],
+              ["sage", "🌿 Sage"],
+              ["lavender", "💜 Lavender"],
+              ["night", "🌙 Night"],
+            ].map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => {
+                  setTheme(value);
+                  localStorage.setItem("jiv:theme", value);
+                  window.dispatchEvent(new Event("jiv:appearance-settings"));
+                }}
+                className={`rounded-2xl px-3 py-3 text-xs ring-1 ring-line ${theme === value ? "bg-terra text-paper" : "bg-cream/60"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <label className="mt-4 flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <Eye className="size-4" />
+              <span>
+                <b className="font-display text-lg italic font-medium">Eye comfort</b>
+                <span className="block text-xs text-ink-soft">
+                  Warmer contrast for late-night Jiv.
+                </span>
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              className={toggle}
+              checked={eyeComfort}
+              onChange={(e) => {
+                setEyeComfort(e.target.checked);
+                localStorage.setItem("jiv:eye-comfort", e.target.checked ? "on" : "off");
+                window.dispatchEvent(new Event("jiv:appearance-settings"));
+              }}
             />
           </label>
         </section>
