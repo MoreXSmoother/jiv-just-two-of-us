@@ -93,8 +93,12 @@ export function CallOverlay({
     [preview, setPreview] = useState(true),
     [speaker, setSpeaker] = useState(true),
     [fullScreen, setFullScreen] = useState(false),
+    [connectionQuality, setConnectionQuality] = useState<"excellent" | "good" | "poor" | "unknown">(
+      "unknown",
+    ),
     [cameraVersion, setCameraVersion] = useState(0),
     [switchingCamera, setSwitchingCamera] = useState(false),
+    [connectionNotice, setConnectionNotice] = useState<string | null>(null),
     [error, setError] = useState<string | null>(null);
   const setCallState = (v: CallState) => {
     stateRef.current = v;
@@ -119,6 +123,40 @@ export function CallOverlay({
       if (connectedAt.current) setElapsed(Math.floor((Date.now() - connectedAt.current) / 1000));
     }, 1000);
     return () => clearInterval(t);
+  }, [state]);
+  useEffect(() => {
+    if (state !== "connected" || !pc.current) return;
+    const poll = window.setInterval(async () => {
+      const peer = pc.current;
+      if (!peer) return;
+      try {
+        const stats = await peer.getStats();
+        let packetsLost = 0;
+        let packetsReceived = 0;
+        let roundTrip = 0;
+        stats.forEach((report) => {
+          if (report.type === "inbound-rtp") {
+            packetsLost += report.packetsLost ?? 0;
+            packetsReceived += report.packetsReceived ?? 0;
+          }
+          if (report.type === "candidate-pair" && report.state === "succeeded") {
+            roundTrip = Math.max(roundTrip, (report.currentRoundTripTime ?? 0) * 1000);
+          }
+        });
+        const loss =
+          packetsReceived + packetsLost > 0 ? packetsLost / (packetsReceived + packetsLost) : 0;
+        setConnectionQuality(
+          loss > 0.08 || roundTrip > 400
+            ? "poor"
+            : loss > 0.03 || roundTrip > 180
+              ? "good"
+              : "excellent",
+        );
+      } catch {
+        setConnectionQuality("unknown");
+      }
+    }, 2500);
+    return () => clearInterval(poll);
   }, [state]);
   useEffect(() => {
     const onFullscreen = () => setFullScreen(document.fullscreenElement === callSurface.current);
@@ -149,6 +187,8 @@ export function CallOverlay({
     setCameraOff(false);
     setMinimized(false);
     setFullScreen(false);
+    setConnectionQuality("unknown");
+    setConnectionNotice(null);
     setCameraVersion(0);
     setCallState("idle");
   };
@@ -292,14 +332,18 @@ export function CallOverlay({
       if (peer.connectionState === "connected") {
         if (!connectedAt.current) connectedAt.current = Date.now();
         setCallState("connected");
+        setConnectionNotice(null);
         setError(null);
+      }
+      if (peer.connectionState === "disconnected" && stateRef.current === "connected") {
+        setConnectionNotice("Connection interrupted · trying to recover…");
       }
       if (
         ["failed", "closed"].includes(peer.connectionState) &&
         stateRef.current !== "idle" &&
         !ending.current
       ) {
-        setError("The connection was lost. Trying to end safely…");
+        setError("The connection was lost. Ending safely…");
         void finish("failed");
       }
     };
@@ -314,6 +358,7 @@ export function CallOverlay({
     try {
       setError(null);
       setCallKind(callKind);
+      setConnectionNotice(null);
       setCallState("calling");
       setMinimized(false);
       setFullScreen(false);
@@ -586,6 +631,9 @@ export function CallOverlay({
             <p className="truncate font-display text-base italic">{partnerName}</p>
             <p className="font-mono text-[9px] uppercase tracking-[.16em] text-ink-soft">
               {state === "connected" ? duration(elapsed) : state}
+              {state === "connected" && connectionQuality !== "unknown"
+                ? ` · ${connectionQuality}`
+                : ""}
             </p>
           </button>
           <button
@@ -671,9 +719,26 @@ export function CallOverlay({
             className="hidden"
           />
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between p-3 sm:p-4">
-            <span className="pointer-events-auto rounded-full bg-paper/75 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.18em] shadow-sm backdrop-blur">
-              {kind} · {state === "connected" ? duration(elapsed) : state}
-            </span>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <span className="rounded-full bg-paper/75 px-3 py-1.5 font-mono text-[9px] uppercase tracking-[.18em] shadow-sm backdrop-blur">
+                {kind} · {state === "connected" ? duration(elapsed) : state}
+              </span>
+              {state === "connected" && (
+                <span
+                  className="hidden rounded-full bg-paper/75 px-2.5 py-1.5 font-mono text-[8px] uppercase tracking-[.14em] shadow-sm backdrop-blur sm:inline-flex"
+                  title="Live connection quality"
+                >
+                  <span className="mr-1.5">●</span>
+                  {connectionQuality === "excellent"
+                    ? "Excellent"
+                    : connectionQuality === "good"
+                      ? "Good"
+                      : connectionQuality === "poor"
+                        ? "Poor"
+                        : "Checking"}
+                </span>
+              )}
+            </div>
             <div className="pointer-events-auto flex gap-2">
               {state !== "incoming" && (
                 <button
@@ -705,6 +770,11 @@ export function CallOverlay({
               </button>
             </div>
           </div>
+          {connectionNotice && !error && (
+            <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl bg-paper/90 px-3 py-2 text-center font-mono text-[9px] uppercase tracking-[.14em] text-ink-soft shadow-lg ring-1 ring-line/70 backdrop-blur">
+              {connectionNotice}
+            </div>
+          )}
           {error && (
             <div className="absolute bottom-3 left-3 right-3 z-20 rounded-2xl bg-paper/95 px-3 py-2 text-center text-xs text-terra shadow-lg ring-1 ring-line/70">
               {error}
