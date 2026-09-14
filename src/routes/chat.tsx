@@ -25,6 +25,10 @@ import {
   Settings2,
   MapPin,
   Contact,
+  Phone,
+  Video,
+  Download,
+  FileText,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
@@ -34,6 +38,8 @@ import { JivLogo } from "@/components/jiv-logo";
 import { JivDoll } from "@/components/jiv-doll";
 import { SharedMediaPanel } from "@/components/shared-media-panel";
 import { ChatOptionsPanel } from "@/components/chat-options-panel";
+import { GifPicker, type GifChoice } from "@/components/gif-picker";
+import { CallOverlay, type CallKind } from "@/components/call-overlay";
 import { expiryTimestamp, getChatTheme, getExpiry, type ChatTheme, type ExpiryOption } from "@/lib/chat-preferences";
 
 type Message = {
@@ -51,6 +57,8 @@ type Message = {
   pinned_at: string | null;
   pinned_by: string | null;
   expires_at: string | null;
+  message_kind: "text" | "image" | "video" | "voice" | "gif" | "location" | "contact" | "file" | "system";
+  metadata: Record<string, unknown>;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type Read = { message_id: string; user_id: string; read_at: string };
@@ -141,6 +149,8 @@ function Chat({
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [gifOpen, setGifOpen] = useState(false);
+  const [callStart, setCallStart] = useState<{ kind: CallKind; nonce: number } | null>(null);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [chatTheme, setChatThemeState] = useState<ChatTheme>(() => getChatTheme(pairId));
   const [expiry, setExpiryState] = useState<ExpiryOption>(() => getExpiry(pairId));
@@ -157,6 +167,7 @@ function Chat({
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const voiceStartedAt = useRef(0);
   useEffect(() => { try { setSavedIds(JSON.parse(localStorage.getItem("jiv:saved:" + pairId) || "[]")); } catch {} }, [pairId]);
   const key = ["messages", pairId] as const;
   const reactionsKey = ["message-reactions", pairId] as const;
@@ -168,6 +179,7 @@ function Chat({
         .from("messages")
         .select("*")
         .eq("pair_id", pairId)
+        .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
         .order("created_at", { ascending: true });
       if (error) throw error;
       return data as Message[];
@@ -584,12 +596,16 @@ function Chat({
       mediaPath,
       mediaType,
       mediaName,
+      messageKind,
+      metadata,
     }: {
       body: string;
       replyTo: string | null;
       mediaPath: string | null;
       mediaType: string | null;
       mediaName: string | null;
+      messageKind: Message["message_kind"];
+      metadata: Record<string, unknown>;
     }) =>
       supabase
         .from("messages")
@@ -602,6 +618,8 @@ function Chat({
           media_type: mediaType,
           media_name: mediaName,
           expires_at: expiryTimestamp(expiry),
+          message_kind: messageKind,
+          metadata,
         } as any)
         .select()
         .single()
@@ -678,12 +696,8 @@ function Chat({
     },
   });
   const upload = async (file: File) => {
-    if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) {
-      toast.error("Choose a photo or video");
-      return;
-    }
-    if (file.size > 15 * 1024 * 1024) {
-      toast.error("Keep media under 15 MB");
+    if (file.size > 25 * 1024 * 1024) {
+      toast.error("Keep files under 25 MB");
       return;
     }
     try {
@@ -697,6 +711,8 @@ function Chat({
         mediaPath: path,
         mediaType: file.type,
         mediaName: file.name,
+        messageKind: file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : file.type.startsWith("audio/") ? "voice" : "file",
+        metadata: { fileName: file.name, size: file.size, mimeType: file.type },
       });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Upload failed");
@@ -735,10 +751,13 @@ function Chat({
           mediaPath: path,
           mediaType: blob.type,
           mediaName: "voice message",
+          messageKind: "voice",
+          metadata: { durationMs: Math.max(0, Date.now() - voiceStartedAt.current) },
         });
         setRecording(false);
       };
       mediaRef.current = rec;
+      voiceStartedAt.current = Date.now();
       rec.start();
       setRecording(true);
     } catch (e) {
@@ -769,6 +788,27 @@ function Chat({
     onSuccess: () => { setMenu(null); qc.invalidateQueries({ queryKey: key }); },
     onError: (e: Error) => toast.error(e.message),
   });
+  const sendRich = async (messageKind: Message["message_kind"], metadata: Record<string, unknown>, body = "") => {
+    await send.mutateAsync({ body, replyTo: replying?.id ?? null, mediaPath: null, mediaType: null, mediaName: null, messageKind, metadata });
+  };
+  const sendGif = async (gif: GifChoice) => {
+    await sendRich("gif", { url: gif.url, preview: gif.preview, title: gif.title });
+  };
+  const sendLocation = async () => {
+    if (!navigator.geolocation) { toast.error("Location isn't supported here"); return; }
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { void sendRich("location", { latitude: coords.latitude, longitude: coords.longitude, mapsUrl: `https://www.google.com/maps?q=${coords.latitude},${coords.longitude}` }); },
+      () => { toast.error("Location permission was denied"); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
+  const sendContact = async () => {
+    const name = prompt("Contact name");
+    if (!name?.trim()) return;
+    const phone = prompt("Phone number");
+    if (!phone?.trim()) return;
+    await sendRich("contact", { name: name.trim(), phone: phone.trim() });
+  };
   const submit = () => {
     const body = draft.trim();
     if (!body) return;
@@ -780,6 +820,8 @@ function Chat({
         mediaPath: null,
         mediaType: null,
         mediaName: null,
+        messageKind: "text",
+        metadata: {},
       });
   };
   const broadcastTyping = (value: string) => {
@@ -855,6 +897,8 @@ function Chat({
               </p>
             </Link>
           </div>
+          <button type="button" aria-label="Start voice call" onClick={() => setCallStart({ kind: "voice", nonce: Date.now() })} className="absolute right-[132px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[144px]"><Phone className="size-3.5 text-ink-soft" /></button>
+          <button type="button" aria-label="Start video call" onClick={() => setCallStart({ kind: "video", nonce: Date.now() })} className="absolute right-[96px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[108px]"><Video className="size-3.5 text-ink-soft" /></button>
           <button
             type="button"
             aria-label="Search conversation"
@@ -947,6 +991,8 @@ function Chat({
                         >
                           {m.deleted_at ? (
                             <p className="italic text-ink-soft">This message was deleted.</p>
+                          ) : m.message_kind !== "text" ? (
+                            <RichMessageBubble message={m} />
                           ) : m.media_path ? (
                             <MediaBubble m={m} />
                           ) : (
@@ -1067,8 +1113,9 @@ function Chat({
             </div>
           )}
           <div className="mb-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" onClick={() => { const url = prompt("Paste a location link (Google Maps, etc.)"); if (url?.trim()) setDraft(`📍 ${url.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><MapPin className="mr-1 inline size-3" />Location</button>
-            <button type="button" onClick={() => { const text = prompt("Paste a contact name + number"); if (text?.trim()) setDraft(`👤 ${text.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><Contact className="mr-1 inline size-3" />Contact</button>
+            <div className="relative shrink-0"><button type="button" onClick={() => setGifOpen(v => !v)} className="rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line">GIF</button>{gifOpen && <GifPicker onSelect={(gif) => { void sendGif(gif); }} onClose={() => setGifOpen(false)} />}</div>
+            <button type="button" onClick={() => void sendLocation()} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><MapPin className="mr-1 inline size-3" />Location</button>
+            <button type="button" onClick={() => void sendContact()} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><Contact className="mr-1 inline size-3" />Contact</button>
             <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">auto-delete: {expiry === "off" ? "off" : expiry}</span>
           </div>
           <div className="flex items-end gap-2">
@@ -1082,7 +1129,7 @@ function Chat({
             <input
               ref={fileRef}
               type="file"
-              accept="image/*,video/*"
+              accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt,.zip,.csv"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
@@ -1123,10 +1170,42 @@ function Chat({
             photos · videos · voice · replies · reactions · edit · delete · seen
           </p>
         </div>
+        <CallOverlay pairId={pairId} userId={userId} partnerName={partnerName} externalStart={callStart} onExternalStartConsumed={() => setCallStart(null)} />
       </div>
     </div>
   );
 }
+function RichMessageBubble({ message }: { message: Message }) {
+  const data = message.metadata ?? {};
+  if (message.message_kind === "gif") {
+    const url = typeof data['url'] === "string" ? data['url'] : "";
+    return url ? <img src={url} alt={typeof data['title'] === "string" ? data['title'] : "GIF"} className="max-h-64 max-w-full rounded-xl object-cover" loading="lazy" /> : <p className="italic text-ink-soft">GIF unavailable</p>;
+  }
+  if (message.message_kind === "location") {
+    const mapsUrl = typeof data['mapsUrl'] === "string" ? data['mapsUrl'] : "";
+    return <a href={mapsUrl} target="_blank" rel="noreferrer" className="block min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60 hover:bg-paper"><div className="mb-2 grid size-9 place-items-center rounded-xl bg-rose/45"><MapPin className="size-4 text-terra" /></div><p className="font-display text-lg italic">Shared location</p><p className="mt-1 text-xs text-ink-soft">Open in Google Maps ↗</p></a>;
+  }
+  if (message.message_kind === "contact") {
+    const name = typeof data['name'] === "string" ? data['name'] : "Contact";
+    const phone = typeof data['phone'] === "string" ? data['phone'] : "";
+    return <div className="min-w-56 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60"><div className="grid size-9 place-items-center rounded-xl bg-sage/45"><Contact className="size-4 text-ink-soft" /></div><p className="mt-2 font-display text-lg italic">{name}</p>{phone && <a href={`tel:${phone}`} className="mt-1 block text-xs text-terra underline-offset-2 hover:underline">{phone}</a>}</div>;
+  }
+  if (message.message_kind === "voice" && message.media_path) return <MediaBubble m={message} />;
+  if (message.message_kind === "file" && message.media_path) return <FileBubble message={message} />;
+  if (message.media_path) return <MediaBubble m={message} />;
+  return <p className="whitespace-pre-wrap break-words leading-relaxed">{message.body || "Shared something"}</p>;
+}
+
+function FileBubble({ message }: { message: Message }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!message.media_path) return;
+    supabase.storage.from("chat-media").createSignedUrl(message.media_path, 3600).then(({ data }) => setUrl(data?.signedUrl ?? null));
+  }, [message.media_path]);
+  const name = typeof message.metadata?.['fileName'] === "string" ? message.metadata['fileName'] as string : message.media_name ?? "Shared file";
+  return <div className="flex min-w-56 items-center gap-3 rounded-2xl bg-paper/65 p-3 ring-1 ring-line/60"><div className="grid size-10 shrink-0 place-items-center rounded-xl bg-butter/60"><FileText className="size-4 text-ink-soft" /></div><div className="min-w-0 grow"><p className="truncate text-xs font-medium">{name}</p><p className="mt-1 text-[10px] text-ink-soft">{message.media_type ?? "file"}</p></div>{url && <a href={url} target="_blank" rel="noreferrer" download={name} aria-label={`Download ${name}`} className="rounded-full bg-cream p-2 ring-1 ring-line"><Download className="size-3.5 text-ink-soft" /></a>}</div>;
+}
+
 function MediaBubble({ m }: { m: Message }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
