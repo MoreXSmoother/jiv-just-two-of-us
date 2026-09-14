@@ -220,6 +220,12 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
               >
                 <LineChart className="size-3" /> insights
               </Link>
+              <Link
+                to="/moments"
+                className="inline-flex items-center gap-1 rounded-full bg-rose/35 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-soft ring-1 ring-cream/50 transition-colors hover:bg-rose/50"
+              >
+                <Sparkles className="size-3" /> moments
+              </Link>
               <CycleNavLink userId={userId} />
               <NotificationsNavLink />
 
