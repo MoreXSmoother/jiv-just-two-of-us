@@ -144,6 +144,8 @@ function Chat({
   const [menu, setMenu] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const recordingTimer = useRef<number | undefined>(undefined);
   const [typing, setTyping] = useState(false);
   const [online, setOnline] = useState(false);
   const [partnerDoll, setPartnerDoll] = useState(partnerDollId);
@@ -715,9 +717,12 @@ function Chat({
       toast.error(e instanceof Error ? e.message : "Upload failed");
     }
   };
+  const stopVoice = () => {
+    if (mediaRef.current?.state === "recording") mediaRef.current.stop();
+  };
   const startVoice = async () => {
     if (recording) {
-      mediaRef.current?.stop();
+      stopVoice();
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -752,11 +757,22 @@ function Chat({
           metadata: { durationMs: Math.max(0, Date.now() - voiceStartedAt.current) },
         });
         setRecording(false);
+        setRecordingSeconds(0);
+        if (recordingTimer.current) {
+          window.clearInterval(recordingTimer.current);
+          recordingTimer.current = undefined;
+        }
       };
       mediaRef.current = rec;
       voiceStartedAt.current = Date.now();
+      setRecordingSeconds(0);
       rec.start();
       setRecording(true);
+      recordingTimer.current = window.setInterval(() => {
+        const seconds = Math.floor((Date.now() - voiceStartedAt.current) / 1000);
+        setRecordingSeconds(seconds);
+        if (seconds >= 120) stopVoice();
+      }, 250);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Microphone permission denied");
       setRecording(false);
@@ -930,6 +946,8 @@ function Chat({
     }
   };
   const replyText = (m: Message) => (m.deleted_at ? "Deleted message" : (m.media_name ?? m.body));
+  const formatRecordingTime = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const filteredMessages = messages.filter((m) => {
     const matchesSearch =
       !search.trim() ||
@@ -972,7 +990,7 @@ function Chat({
             <button
               type="button"
               onClick={() => {
-                selectedIds.forEach(toggleSave);
+                saveSelected();
                 clearSelection();
               }}
               className="rounded-xl bg-paper px-3 py-2 text-xs ring-1 ring-line"
@@ -1400,6 +1418,23 @@ function Chat({
               </button>
             </div>
           )}
+          {recording && (
+            <div className="mb-2 flex items-center justify-between rounded-2xl bg-rose/30 px-3 py-2 ring-1 ring-line">
+              <div className="flex items-center gap-2">
+                <span className="size-2 animate-pulse rounded-full bg-terra" />
+                <span className={mono}>
+                  recording · {formatRecordingTime(recordingSeconds)} / 2:00
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={stopVoice}
+                className="rounded-full bg-cream px-2.5 py-1 text-[10px] ring-1 ring-line"
+              >
+                Stop & send
+              </button>
+            </div>
+          )}
           {editing && (
             <div className="mb-2 flex items-center justify-between rounded-2xl bg-cream/65 px-3 py-2 ring-1 ring-line">
               <p className={mono}>editing message</p>
@@ -1678,6 +1713,7 @@ function FileBubble({ message }: { message: Message }) {
 
 function MediaBubble({ m }: { m: Message }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   useEffect(() => {
     if (!m.media_path) return;
     supabase.storage
@@ -1688,11 +1724,41 @@ function MediaBubble({ m }: { m: Message }) {
   if (!url) return <p className="italic text-ink-soft">Loading media…</p>;
   if (m.media_type?.startsWith("image/"))
     return (
-      <img
-        src={url}
-        alt={m.media_name ?? "Shared photo"}
-        className="max-h-80 max-w-full rounded-xl object-cover"
-      />
+      <>
+        <button
+          type="button"
+          onClick={() => setPreviewOpen(true)}
+          className="block overflow-hidden rounded-xl ring-1 ring-line/40 transition-transform hover:scale-[1.01] active:scale-[.99]"
+        >
+          <img
+            src={url}
+            alt={m.media_name ?? "Shared photo"}
+            className="max-h-80 max-w-full object-cover"
+          />
+        </button>
+        {previewOpen && (
+          <div
+            className="fixed inset-0 z-[90] grid place-items-center bg-ink/55 p-4 backdrop-blur-sm"
+            onClick={() => setPreviewOpen(false)}
+          >
+            <div className="relative max-h-[92dvh] max-w-[96vw]">
+              <button
+                type="button"
+                aria-label="Close media preview"
+                onClick={() => setPreviewOpen(false)}
+                className="absolute right-2 top-2 z-10 rounded-full bg-paper/90 p-2 shadow ring-1 ring-line"
+              >
+                <X className="size-4" />
+              </button>
+              <img
+                src={url}
+                alt={m.media_name ?? "Shared photo"}
+                className="max-h-[88dvh] max-w-[94vw] rounded-2xl object-contain shadow-2xl"
+              />
+            </div>
+          </div>
+        )}
+      </>
     );
   if (m.media_type?.startsWith("video/"))
     return <video src={url} controls playsInline className="max-h-80 max-w-full rounded-xl" />;
