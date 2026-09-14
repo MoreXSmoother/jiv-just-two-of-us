@@ -8,6 +8,10 @@ import {
   ArrowLeft,
   Check,
   CheckCheck,
+  Bookmark,
+  CheckCircle2,
+  Copy,
+  Images,
   Mic,
   MoreHorizontal,
   Paperclip,
@@ -18,6 +22,9 @@ import {
   Search,
   Trash2,
   X,
+  Settings2,
+  MapPin,
+  Contact,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
@@ -25,6 +32,9 @@ import { fetchHome } from "@/lib/jiv";
 import { getJivDoll } from "@/lib/jiv-dolls";
 import { JivLogo } from "@/components/jiv-logo";
 import { JivDoll } from "@/components/jiv-doll";
+import { SharedMediaPanel } from "@/components/shared-media-panel";
+import { ChatOptionsPanel } from "@/components/chat-options-panel";
+import { expiryTimestamp, getChatTheme, getExpiry, type ChatTheme, type ExpiryOption } from "@/lib/chat-preferences";
 
 type Message = {
   id: string;
@@ -38,6 +48,9 @@ type Message = {
   media_name: string | null;
   edited_at: string | null;
   deleted_at: string | null;
+  pinned_at: string | null;
+  pinned_by: string | null;
+  expires_at: string | null;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type Read = { message_id: string; user_id: string; read_at: string };
@@ -127,13 +140,24 @@ function Chat({
   const lastTypingSignalAt = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [chatTheme, setChatThemeState] = useState<ChatTheme>(() => getChatTheme(pairId));
+  const [expiry, setExpiryState] = useState<ExpiryOption>(() => getExpiry(pairId));
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const pendingReadBroadcast = useRef<string[]>([]);
+  useEffect(() => {
+    const refresh = () => { setChatThemeState(getChatTheme(pairId)); setExpiryState(getExpiry(pairId)); };
+    window.addEventListener("jiv:chat-preferences", refresh);
+    return () => window.removeEventListener("jiv:chat-preferences", refresh);
+  }, [pairId]);
   const bottom = useRef<HTMLDivElement>(null);
   const messagesViewport = useRef<HTMLDivElement>(null);
   const shouldAutoScroll = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  useEffect(() => { try { setSavedIds(JSON.parse(localStorage.getItem("jiv:saved:" + pairId) || "[]")); } catch {} }, [pairId]);
   const key = ["messages", pairId] as const;
   const reactionsKey = ["message-reactions", pairId] as const;
   const readsKey = ["message-reads", pairId] as const;
@@ -577,7 +601,8 @@ function Chat({
           media_path: mediaPath,
           media_type: mediaType,
           media_name: mediaName,
-        })
+          expires_at: expiryTimestamp(expiry),
+        } as any)
         .select()
         .single()
         .then(({ data, error }) => {
@@ -721,6 +746,29 @@ function Chat({
       setRecording(false);
     }
   };
+  const toggleSave = (id: string) => {
+    const next = savedIds.includes(id) ? savedIds.filter((x) => x !== id) : [...savedIds, id];
+    setSavedIds(next); localStorage.setItem("jiv:saved:" + pairId, JSON.stringify(next));
+    setMenu(null);
+  };
+  const copyMessage = async (m: Message) => {
+    if (!m.body) { toast.error("There is no text to copy"); return; }
+    try { await navigator.clipboard.writeText(m.body); toast.success("Copied"); } catch { toast.error("Couldn’t copy"); }
+    setMenu(null);
+  };
+  const shareMessage = async (m: Message) => {
+    const text = m.body || m.media_name || "Shared from Jiv";
+    try { if (navigator.share) await navigator.share({ text }); else await navigator.clipboard.writeText(text); } catch {}
+    setMenu(null);
+  };
+  const pinMessage = useMutation({
+    mutationFn: async (m: Message) => {
+      const { error } = await supabase.from("messages").update({ pinned_at: m.pinned_at ? null : new Date().toISOString(), pinned_by: m.pinned_at ? null : userId }).eq("id", m.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { setMenu(null); qc.invalidateQueries({ queryKey: key }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const submit = () => {
     const body = draft.trim();
     if (!body) return;
@@ -766,7 +814,7 @@ function Chat({
       )
     : messages;
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col paper-grain bg-paper text-ink text-sm">
+    <div className={`flex h-[100dvh] min-h-0 flex-col paper-grain text-ink text-sm ${chatTheme === "rose" ? "bg-rose/20" : chatTheme === "sage" ? "bg-sage/20" : chatTheme === "butter" ? "bg-butter/20" : "bg-paper"}`}>
       <div className="flex min-h-0 w-full grow flex-col">
         <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
           <Link
@@ -815,6 +863,8 @@ function Chat({
           >
             <Search className="size-3.5 text-ink-soft" />
           </button>
+          <button type="button" aria-label="Chat settings" onClick={() => setOptionsOpen(v => !v)} className="absolute right-[84px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[92px]"><Settings2 className="size-3.5 text-ink-soft" /></button>
+          <button type="button" aria-label="Shared media" onClick={() => setMediaOpen(true)} className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"><Images className="size-3.5 text-ink-soft" /></button>
         </header>
         {searchOpen && (
           <div className="px-4 pb-2">
@@ -834,6 +884,8 @@ function Chat({
             </div>
           </div>
         )}
+        {optionsOpen && <ChatOptionsPanel pairId={pairId} onClose={() => setOptionsOpen(false)} />}
+        {mediaOpen && <SharedMediaPanel messages={messages} onClose={() => setMediaOpen(false)} />}
         <main
           ref={messagesViewport}
           onScroll={(e) => {
@@ -944,7 +996,7 @@ function Chat({
                             >
                               <Smile className="size-3" />
                             </button>
-                            {mine && !m.deleted_at && (
+                            {!m.deleted_at && (
                               <button
                                 onClick={() => setMenu(menu === m.id ? null : m.id)}
                                 className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
@@ -970,25 +1022,12 @@ function Chat({
                           </div>
                         )}
                         {menu === m.id && (
-                          <div className="absolute right-0 z-20 mt-1 w-32 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
-                            <button
-                              onClick={() => {
-                                setEditing(m);
-                                setDraft(m.body);
-                                setMenu(null);
-                              }}
-                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
-                            >
-                              <Pencil className="size-3" /> Edit
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (window.confirm("Delete this message?")) remove.mutate(m.id);
-                              }}
-                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"
-                            >
-                              <Trash2 className="size-3" /> Delete
-                            </button>
+                          <div className="absolute right-0 z-20 mt-1 w-40 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
+                            <button onClick={() => pinMessage.mutate(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">📌 {m.pinned_at ? "Unpin" : "Pin message"}</button>
+                            <button onClick={() => toggleSave(m.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">🔖 {savedIds.includes(m.id) ? "Unsave" : "Save"}</button>
+                            <button onClick={() => void copyMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Copy className="size-3" /> Copy</button>
+                            <button onClick={() => void shareMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Send className="size-3" /> Share</button>
+                            {mine && <><button onClick={() => { setEditing(m); setDraft(m.body); setMenu(null); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Pencil className="size-3" /> Edit</button><button onClick={() => { if (window.confirm("Delete this message?")) remove.mutate(m.id); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"><Trash2 className="size-3" /> Delete</button></>}
                           </div>
                         )}
                       </div>
@@ -1027,6 +1066,11 @@ function Chat({
               </button>
             </div>
           )}
+          <div className="mb-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => { const url = prompt("Paste a location link (Google Maps, etc.)"); if (url?.trim()) setDraft(`📍 ${url.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><MapPin className="mr-1 inline size-3" />Location</button>
+            <button type="button" onClick={() => { const text = prompt("Paste a contact name + number"); if (text?.trim()) setDraft(`👤 ${text.trim()}`); }} className="shrink-0 rounded-full bg-cream/60 px-3 py-1.5 text-[10px] ring-1 ring-line"><Contact className="mr-1 inline size-3" />Contact</button>
+            <span className="shrink-0 font-mono text-[9px] uppercase tracking-[0.15em] text-ink-soft">auto-delete: {expiry === "off" ? "off" : expiry}</span>
+          </div>
           <div className="flex items-end gap-2">
             <button
               type="button"

@@ -14,6 +14,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { useSession } from "@/hooks/use-session";
 import { JivLogo } from "@/components/jiv-logo";
+import { AppLockGate } from "@/components/app-lock-gate";
 
 function NotFoundComponent() {
   return (
@@ -150,6 +151,16 @@ function WelcomeScreen() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    const applyMotion = () => {
+      const html = document.documentElement;
+      html.classList.toggle("jiv-no-motion", localStorage.getItem("jiv:animations") === "off");
+      html.classList.toggle("jiv-reduced-motion", localStorage.getItem("jiv:reduced-motion") === "on");
+    };
+    applyMotion();
+    window.addEventListener("jiv:animation-settings", applyMotion);
+    return () => window.removeEventListener("jiv:animation-settings", applyMotion);
+  }, []);
   const session = useSession();
   const isOAuthReturn =
     typeof window !== "undefined" && new URLSearchParams(window.location.search).has("code");
@@ -166,7 +177,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <div className="app-ready">
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-        <Outlet />
+        <AppLockGate><Outlet /></AppLockGate>
       </div>
       <Toaster position="top-center" />
     </QueryClientProvider>
