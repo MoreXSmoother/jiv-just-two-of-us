@@ -1,0 +1,15 @@
+/* Keep the five chat-header actions evenly spaced; the original absolute offsets
+   put the video-call and settings controls on top of each other. */
+header button[aria-label="Start voice call"] { right: 172px !important; }
+header button[aria-label="Start video call"] { right: 132px !important; }
+header button[aria-label="Chat settings"] { right: 92px !important; }
+header button[aria-label="Shared media"] { right: 52px !important; }
+header button[aria-label="Search conversation"] { right: 12px !important; }
+
+@media (min-width: 640px) {
+  header button[aria-label="Start voice call"] { right: 176px !important; }
+  header button[aria-label="Start video call"] { right: 136px !important; }
+  header button[aria-label="Chat settings"] { right: 96px !important; }
+  header button[aria-label="Shared media"] { right: 56px !important; }
+  header button[aria-label="Search conversation"] { right: 16px !important; }
+}
