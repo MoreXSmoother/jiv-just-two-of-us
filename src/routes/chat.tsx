@@ -8,6 +8,10 @@ import {
   ArrowLeft,
   Check,
   CheckCheck,
+  Bookmark,
+  CheckCircle2,
+  Copy,
+  Images,
   Mic,
   MoreHorizontal,
   Paperclip,
@@ -25,6 +29,7 @@ import { fetchHome } from "@/lib/jiv";
 import { getJivDoll } from "@/lib/jiv-dolls";
 import { JivLogo } from "@/components/jiv-logo";
 import { JivDoll } from "@/components/jiv-doll";
+import { SharedMediaPanel } from "@/components/shared-media-panel";
 
 type Message = {
   id: string;
@@ -38,6 +43,8 @@ type Message = {
   media_name: string | null;
   edited_at: string | null;
   deleted_at: string | null;
+  pinned_at: string | null;
+  pinned_by: string | null;
 };
 type Reaction = { id: string; message_id: string; user_id: string; emoji: string };
 type Read = { message_id: string; user_id: string; read_at: string };
@@ -127,6 +134,8 @@ function Chat({
   const lastTypingSignalAt = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [mediaOpen, setMediaOpen] = useState(false);
+  const [savedIds, setSavedIds] = useState<string[]>([]);
   const pendingReadBroadcast = useRef<string[]>([]);
   const bottom = useRef<HTMLDivElement>(null);
   const messagesViewport = useRef<HTMLDivElement>(null);
@@ -134,6 +143,7 @@ function Chat({
   const fileRef = useRef<HTMLInputElement>(null);
   const mediaRef = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  useEffect(() => { try { setSavedIds(JSON.parse(localStorage.getItem("jiv:saved:" + pairId) || "[]")); } catch {} }, [pairId]);
   const key = ["messages", pairId] as const;
   const reactionsKey = ["message-reactions", pairId] as const;
   const readsKey = ["message-reads", pairId] as const;
@@ -721,6 +731,29 @@ function Chat({
       setRecording(false);
     }
   };
+  const toggleSave = (id: string) => {
+    const next = savedIds.includes(id) ? savedIds.filter((x) => x !== id) : [...savedIds, id];
+    setSavedIds(next); localStorage.setItem("jiv:saved:" + pairId, JSON.stringify(next));
+    setMenu(null);
+  };
+  const copyMessage = async (m: Message) => {
+    if (!m.body) { toast.error("There is no text to copy"); return; }
+    try { await navigator.clipboard.writeText(m.body); toast.success("Copied"); } catch { toast.error("Couldn’t copy"); }
+    setMenu(null);
+  };
+  const shareMessage = async (m: Message) => {
+    const text = m.body || m.media_name || "Shared from Jiv";
+    try { if (navigator.share) await navigator.share({ text }); else await navigator.clipboard.writeText(text); } catch {}
+    setMenu(null);
+  };
+  const pinMessage = useMutation({
+    mutationFn: async (m: Message) => {
+      const { error } = await supabase.from("messages").update({ pinned_at: m.pinned_at ? null : new Date().toISOString(), pinned_by: m.pinned_at ? null : userId }).eq("id", m.id);
+      if (error) throw error;
+    },
+    onSuccess: () => { setMenu(null); qc.invalidateQueries({ queryKey: key }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const submit = () => {
     const body = draft.trim();
     if (!body) return;
@@ -815,6 +848,7 @@ function Chat({
           >
             <Search className="size-3.5 text-ink-soft" />
           </button>
+          <button type="button" aria-label="Shared media" onClick={() => setMediaOpen(true)} className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"><Images className="size-3.5 text-ink-soft" /></button>
         </header>
         {searchOpen && (
           <div className="px-4 pb-2">
@@ -834,6 +868,7 @@ function Chat({
             </div>
           </div>
         )}
+        {mediaOpen && <SharedMediaPanel messages={messages} onClose={() => setMediaOpen(false)} />}
         <main
           ref={messagesViewport}
           onScroll={(e) => {
@@ -944,7 +979,7 @@ function Chat({
                             >
                               <Smile className="size-3" />
                             </button>
-                            {mine && !m.deleted_at && (
+                            {!m.deleted_at && (
                               <button
                                 onClick={() => setMenu(menu === m.id ? null : m.id)}
                                 className="rounded-full p-1 text-ink-soft transition-colors hover:bg-cream"
@@ -970,25 +1005,12 @@ function Chat({
                           </div>
                         )}
                         {menu === m.id && (
-                          <div className="absolute right-0 z-20 mt-1 w-32 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
-                            <button
-                              onClick={() => {
-                                setEditing(m);
-                                setDraft(m.body);
-                                setMenu(null);
-                              }}
-                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"
-                            >
-                              <Pencil className="size-3" /> Edit
-                            </button>
-                            <button
-                              onClick={() => {
-                                if (window.confirm("Delete this message?")) remove.mutate(m.id);
-                              }}
-                              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"
-                            >
-                              <Trash2 className="size-3" /> Delete
-                            </button>
+                          <div className="absolute right-0 z-20 mt-1 w-40 rounded-2xl bg-cream p-1 shadow-md ring-1 ring-line">
+                            <button onClick={() => pinMessage.mutate(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">📌 {m.pinned_at ? "Unpin" : "Pin message"}</button>
+                            <button onClick={() => toggleSave(m.id)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper">🔖 {savedIds.includes(m.id) ? "Unsave" : "Save"}</button>
+                            <button onClick={() => void copyMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Copy className="size-3" /> Copy</button>
+                            <button onClick={() => void shareMessage(m)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Send className="size-3" /> Share</button>
+                            {mine && <><button onClick={() => { setEditing(m); setDraft(m.body); setMenu(null); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs hover:bg-paper"><Pencil className="size-3" /> Edit</button><button onClick={() => { if (window.confirm("Delete this message?")) remove.mutate(m.id); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-terra hover:bg-paper"><Trash2 className="size-3" /> Delete</button></>}
                           </div>
                         )}
                       </div>

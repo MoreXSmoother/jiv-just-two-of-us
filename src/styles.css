@@ -480,3 +480,16 @@
     animation-iteration-count: 1 !important;
   }
 }
+
+
+/* User-controlled motion preferences. */
+html.jiv-no-motion *, html.jiv-no-motion *::before, html.jiv-no-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+html.jiv-reduced-motion *, html.jiv-reduced-motion *::before, html.jiv-reduced-motion *::after {
+  animation-duration: 180ms !important;
+  transition-duration: 180ms !important;
+}

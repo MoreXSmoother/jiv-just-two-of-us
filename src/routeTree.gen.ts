@@ -25,6 +25,7 @@ import { Route as PartnerProfileRouteImport } from './routes/partner-profile'
 import { Route as PlansRouteImport } from './routes/plans'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SecurityRouteImport } from './routes/security'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as UsRouteImport } from './routes/us'
 
 const IndexRoute = IndexRouteImport.update({
@@ -107,6 +108,11 @@ const SecurityRoute = SecurityRouteImport.update({
   path: '/security',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsRoute = UsRouteImport.update({
   id: '/us',
   path: '/us',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
+  '/settings': typeof SettingsRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesByTo {
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
+  '/settings': typeof SettingsRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesById {
@@ -169,6 +177,7 @@ export interface FileRoutesById {
   '/plans': typeof PlansRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
+  '/settings': typeof SettingsRoute
   '/us': typeof UsRoute
 }
 export interface FileRouteTypes {
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/security'
+    | '/settings'
     | '/us'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/security'
+    | '/settings'
     | '/us'
   id:
     | '__root__'
@@ -228,6 +239,7 @@ export interface FileRouteTypes {
     | '/plans'
     | '/profile'
     | '/security'
+    | '/settings'
     | '/us'
   fileRoutesById: FileRoutesById
 }
@@ -248,6 +260,7 @@ export interface RootRouteChildren {
   PlansRoute: typeof PlansRoute
   ProfileRoute: typeof ProfileRoute
   SecurityRoute: typeof SecurityRoute
+  SettingsRoute: typeof SettingsRoute
   UsRoute: typeof UsRoute
 }
 
@@ -365,6 +378,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SecurityRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/us': {
       id: '/us'
       path: '/us'
@@ -392,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlansRoute: PlansRoute,
   ProfileRoute: ProfileRoute,
   SecurityRoute: SecurityRoute,
+  SettingsRoute: SettingsRoute,
   UsRoute: UsRoute,
 }
 export const routeTree = rootRouteImport

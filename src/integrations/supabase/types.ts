@@ -311,6 +311,8 @@ export type Database = {
           media_path: string | null;
           media_type: string | null;
           pair_id: string;
+          pinned_at: string | null;
+          pinned_by: string | null;
           reply_to_id: string | null;
           sender_id: string;
         };
@@ -324,6 +326,8 @@ export type Database = {
           media_path?: string | null;
           media_type?: string | null;
           pair_id: string;
+          pinned_at?: string | null;
+          pinned_by?: string | null;
           reply_to_id?: string | null;
           sender_id: string;
         };
@@ -337,6 +341,8 @@ export type Database = {
           media_path?: string | null;
           media_type?: string | null;
           pair_id?: string;
+          pinned_at?: string | null;
+          pinned_by?: string | null;
           reply_to_id?: string | null;
           sender_id?: string;
         };

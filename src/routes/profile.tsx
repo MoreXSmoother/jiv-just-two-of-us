@@ -9,6 +9,7 @@ import {
   ChevronRight,
   HeartCrack,
   KeyRound,
+  Settings,
   LogOut,
   ShieldAlert,
   Trash2,
@@ -311,6 +312,12 @@ function ProfilePage() {
             />
           </label>
         </section>
+
+        <Link to="/settings" className="card-tint mt-4 flex items-center gap-4 rounded-[28px] bg-sage/30 p-5 transition-transform hover:-translate-y-0.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-cream ring-1 ring-line"><Settings className="size-5 text-terra" /></span>
+          <div className="grow"><p className={mono}>settings</p><p className="mt-1 font-display text-lg italic">Privacy, App Lock & animations</p></div>
+          <ChevronRight className="size-4 text-ink-soft" />
+        </Link>
 
         <Link
           to="/security"
