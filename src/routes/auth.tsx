@@ -1,6 +1,6 @@
 import { Capacitor } from "@capacitor/core";
 import { Browser } from "@capacitor/browser";
-import { getNativeOAuthRedirect } from "@/lib/android-native";
+import { getNativeOAuthCallbackUrl, getNativeOAuthRedirect } from "@/lib/android-native";
 
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -29,6 +29,14 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("native") !== "1") return;
+    if (!params.has("code") && !params.has("error")) return;
+
+    window.location.replace(getNativeOAuthCallbackUrl(params));
+  }, []);
 
   useEffect(() => {
     if (session) {
