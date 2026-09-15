@@ -30,42 +30,6 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Handle OAuth callback + auth state changes
-  useEffect(() => {
-    const handleOAuthCallback = async () => {
-      const code = new URLSearchParams(window.location.search).get("code");
-
-      if (!code) return;
-
-      setBusy(true);
-
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-
-      if (error) {
-        console.error("OAuth code exchange failed:", error);
-        toast.error("Google sign-in failed.");
-        setBusy(false);
-        return;
-      }
-
-      window.history.replaceState({}, "", "/");
-      window.location.href = "/";
-    };
-
-    handleOAuthCallback();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, currentSession) => {
-      if (currentSession) {
-        window.location.href = "/";
-      }
-    });
-
-    return () => subscription.unsubscribe();
-  }, []);
-
-  // Redirect if already logged in
   useEffect(() => {
     if (session) {
       navigate({ to: "/" });
