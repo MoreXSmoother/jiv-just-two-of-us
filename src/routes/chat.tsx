@@ -621,19 +621,31 @@ function Chat({
           return data;
         }),
     onSuccess: (message) => {
+      console.info("[Jiv push] invoking send-chat-push", { message_id: message.id });
+      toast.info("Push: sending…", { id: "jiv-push-diagnostic" });
       void supabase.functions.invoke("send-chat-push", {
         body: { message_id: message.id },
       }).then(({ data, error }) => {
         if (error) {
           console.error("Jiv push invoke failed", error);
+          toast.error(`Push invoke failed: ${error.message}`, { id: "jiv-push-diagnostic", duration: 7000 });
           return;
         }
         console.info("[Jiv push] delivery result", data);
         if (data?.failed > 0) {
           const detail = data.results?.find((result: { ok?: boolean }) => !result.ok)?.detail;
-          toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed");
+          toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed", { id: "jiv-push-diagnostic", duration: 7000 });
+          return;
         }
-      }).catch((error) => console.error("Jiv push send failed", error));
+        if (data?.sent > 0) {
+          toast.success(`Push sent ✓ (${data.sent}/${data.total})`, { id: "jiv-push-diagnostic", duration: 5000 });
+          return;
+        }
+        toast.warning(`Push not sent: ${data?.reason ?? "unknown result"}`, { id: "jiv-push-diagnostic", duration: 7000 });
+      }).catch((error) => {
+        console.error("Jiv push send failed", error);
+        toast.error(`Push request failed: ${error instanceof Error ? error.message : String(error)}`, { id: "jiv-push-diagnostic", duration: 7000 });
+      });
       setDraft("");
       setReplying(null);
       shouldAutoScroll.current = true;
