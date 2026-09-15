@@ -34,6 +34,19 @@ export async function setupAndroidPushNotifications(userId?: string) {
     localStorage.removeItem(PENDING_TOKEN_KEY);
   }
 
+  try {
+    await PushNotifications.createChannel({
+      id: "jiv_messages",
+      name: "Jiv messages",
+      description: "New messages and activity from your Jiv partner.",
+      importance: 5,
+      sound: "default",
+      visibility: 1,
+    });
+  } catch (error) {
+    console.warn("[Jiv push] notification channel setup failed", error);
+  }
+
   const permission = await PushNotifications.checkPermissions();
   let receive = permission.receive;
   if (receive === "prompt" || receive === "prompt-with-rationale") {
@@ -47,6 +60,7 @@ export async function setupAndroidPushNotifications(userId?: string) {
 
   const registrations = [
     PushNotifications.addListener("registration", (token: Token) => {
+      console.info("[Jiv push] FCM registration received", token.value.slice(0, 12));
       localStorage.setItem(PENDING_TOKEN_KEY, token.value);
       if (userId) {
         void saveToken(userId, token.value).then(() => {

@@ -623,6 +623,16 @@ function Chat({
     onSuccess: (message) => {
       void supabase.functions.invoke("send-chat-push", {
         body: { message_id: message.id },
+      }).then(({ data, error }) => {
+        if (error) {
+          console.error("Jiv push invoke failed", error);
+          return;
+        }
+        console.info("[Jiv push] delivery result", data);
+        if (data?.failed > 0) {
+          const detail = data.results?.find((result: { ok?: boolean }) => !result.ok)?.detail;
+          toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed");
+        }
       }).catch((error) => console.error("Jiv push send failed", error));
       setDraft("");
       setReplying(null);
