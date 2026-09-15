@@ -4,6 +4,11 @@ const config: CapacitorConfig = {
   appId: 'com.moresmoother.jiv',
   appName: 'Jiv',
   webDir: '.output/public',
+  plugins: {
+    PushNotifications: {
+      presentationOptions: ['badge', 'sound', 'alert', 'banner', 'list'],
+    },
+  },
   server: {
     cleartext: false,
     androidScheme: 'https',
