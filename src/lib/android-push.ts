@@ -36,7 +36,7 @@ export async function setupAndroidPushNotifications(userId?: string) {
 
   const permission = await PushNotifications.checkPermissions();
   let receive = permission.receive;
-  if (receive !== "granted") {
+  if (receive === "prompt" || receive === "prompt-with-rationale") {
     const requested = await PushNotifications.requestPermissions();
     receive = requested.receive;
   }
@@ -62,11 +62,8 @@ export async function setupAndroidPushNotifications(userId?: string) {
     }),
     PushNotifications.addListener("pushNotificationActionPerformed", (action: ActionPerformed) => {
       const link = action.notification.data?.link;
-      if (typeof link === "string" && link.startsWith("/")) {
-        window.location.assign(link);
-      } else {
-        window.location.assign("/notifications");
-      }
+      if (typeof link === "string" && link.startsWith("/")) window.location.assign(link);
+      else window.location.assign("/notifications");
     }),
   ];
 
