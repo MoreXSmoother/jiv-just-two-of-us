@@ -621,6 +621,9 @@ function Chat({
           return data;
         }),
     onSuccess: (message) => {
+      void supabase.functions.invoke("send-chat-push", {
+        body: { message_id: message.id },
+      }).catch((error) => console.error("Jiv push send failed", error));
       setDraft("");
       setReplying(null);
       shouldAutoScroll.current = true;

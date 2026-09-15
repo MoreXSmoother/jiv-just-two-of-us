@@ -35,3 +35,6 @@ dist-ssr
 # Firebase Android configuration
 android/app/google-services.json
 
+# Firebase service-account credentials
+firebase-service-account.json
+
