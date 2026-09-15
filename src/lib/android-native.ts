@@ -39,8 +39,11 @@ export async function setupAndroidNativeShell() {
     void Browser.close();
     const query = callback.searchParams.toString();
     const target = query ? `/auth?${query}` : "/auth";
-    window.history.replaceState({}, "", target);
-    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    // Reload the same WebView so Supabase Auth can process the PKCE callback
+    // during client initialization. The WebView localStorage (including the
+    // PKCE verifier created before opening the browser) is preserved.
+    window.location.replace(target);
   };
 
   const openHandle = await App.addListener("appUrlOpen", ({ url }) => {
