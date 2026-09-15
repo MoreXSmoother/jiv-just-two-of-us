@@ -14,6 +14,11 @@ set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+-- New invite codes get 48 bits of entropy instead of the old 32-bit default.
+-- Existing codes remain unchanged so current invites do not break.
+alter table public.pairs
+  alter column invite_code set default upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+
 -- Cycle Tracking is intentionally unavailable while the product is minors-capable.
 -- Keep the tables/data in place, but prevent direct Data API access by client roles.
 revoke all on table public.cycle_entries from anon, authenticated;
