@@ -6,13 +6,25 @@ import { SplashScreen } from "@capacitor/splash-screen";
 import { StatusBar, Style } from "@capacitor/status-bar";
 
 const NATIVE_OAUTH_SCHEME = "com.moresmoother.jiv://auth/callback";
+const NATIVE_OAUTH_WEB_CALLBACK = "https://www.jiv.lol/auth?native=1";
 
 export function isNativeAndroid() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 }
 
 export function getNativeOAuthRedirect() {
-  return isNativeAndroid() ? NATIVE_OAUTH_SCHEME : `${window.location.origin}/`;
+  return isNativeAndroid() ? NATIVE_OAUTH_WEB_CALLBACK : `${window.location.origin}/`;
+}
+
+export function getNativeOAuthCallbackUrl(params: URLSearchParams) {
+  const callback = new URL(NATIVE_OAUTH_SCHEME);
+
+  for (const key of ["code", "error", "error_code", "error_description"]) {
+    const value = params.get(key);
+    if (value) callback.searchParams.set(key, value);
+  }
+
+  return callback.toString();
 }
 
 export async function setupAndroidNativeShell() {
