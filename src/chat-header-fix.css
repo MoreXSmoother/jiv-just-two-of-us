@@ -1,5 +1,4 @@
-/* Keep the five chat-header actions evenly spaced; the original absolute offsets
-   put the video-call and settings controls on top of each other. */
+/* Keep chat-header actions evenly spaced without letting them overlap. */
 header button[aria-label="Start voice call"] { right: 172px !important; }
 header button[aria-label="Start video call"] { right: 132px !important; }
 header button[aria-label="Chat settings"] { right: 92px !important; }
@@ -12,4 +11,70 @@ header button[aria-label="Search conversation"] { right: 12px !important; }
   header button[aria-label="Chat settings"] { right: 96px !important; }
   header button[aria-label="Shared media"] { right: 56px !important; }
   header button[aria-label="Search conversation"] { right: 16px !important; }
+}
+
+/* Android/iOS safe-area fallback for notches, punch-hole cameras and
+   gesture navigation. On Android native we also keep the WebView below the
+   status bar, so these values stay zero unless the browser exposes them. */
+html,
+body {
+  min-height: 100%;
+  background: var(--paper, #f4efe3);
+}
+
+body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
+.app-ready {
+  min-height: 100%;
+  min-height: 100dvh;
+}
+
+/* Compact chat actions for narrow phones. The full action set remains
+   available; only the hitboxes and spacing become smaller. */
+@media (max-width: 480px) {
+  header button[aria-label="Start voice call"],
+  header button[aria-label="Start video call"],
+  header button[aria-label="Chat settings"],
+  header button[aria-label="Shared media"],
+  header button[aria-label="Search conversation"] {
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    right: auto !important;
+  }
+
+  header button[aria-label="Start voice call"] { right: 136px !important; }
+  header button[aria-label="Start video call"] { right: 102px !important; }
+  header button[aria-label="Chat settings"] { right: 68px !important; }
+  header button[aria-label="Shared media"] { right: 34px !important; }
+  header button[aria-label="Search conversation"] { right: 0 !important; }
+}
+
+@media (max-width: 360px) {
+  header button[aria-label="Start voice call"],
+  header button[aria-label="Start video call"],
+  header button[aria-label="Chat settings"],
+  header button[aria-label="Shared media"],
+  header button[aria-label="Search conversation"] {
+    width: 29px !important;
+    height: 29px !important;
+  }
+
+  header button[aria-label="Start voice call"] { right: 124px !important; }
+  header button[aria-label="Start video call"] { right: 94px !important; }
+  header button[aria-label="Chat settings"] { right: 64px !important; }
+  header button[aria-label="Shared media"] { right: 34px !important; }
+  header button[aria-label="Search conversation"] { right: 4px !important; }
+}
+
+/* Prevent long partner names from pushing the action cluster off-screen. */
+@media (max-width: 480px) {
+  header [class*="truncate"] {
+    max-width: min(34vw, 9rem);
+  }
 }
