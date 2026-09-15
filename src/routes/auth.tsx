@@ -1,3 +1,7 @@
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
+import { getNativeOAuthRedirect } from "@/lib/android-native";
+
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -128,14 +132,18 @@ function AuthPage() {
     try {
       setBusy(true);
 
-      const { error } = await supabase.auth.signInWithOAuth({
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/`,
+          redirectTo: getNativeOAuthRedirect(),
+          skipBrowserRedirect: Capacitor.isNativePlatform(),
         },
       });
 
       if (error) throw error;
+      if (Capacitor.isNativePlatform() && data.url) {
+        await Browser.open({ url: data.url });
+      }
     } catch (err) {
       setBusy(false);
       toast.error(err instanceof Error ? err.message : "Google sign-in failed.");

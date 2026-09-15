@@ -10,8 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AboutRouteImport } from './routes/about'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CycleRouteImport } from './routes/cycle'
 import { Route as DailyRouteImport } from './routes/daily'
 import { Route as FunRouteImport } from './routes/fun'
@@ -24,14 +26,21 @@ import { Route as NotificationsRouteImport } from './routes/notifications'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PartnerProfileRouteImport } from './routes/partner-profile'
 import { Route as PlansRouteImport } from './routes/plans'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as SecurityRouteImport } from './routes/security'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UsRouteImport } from './routes/us'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AboutRoute = AboutRouteImport.update({
+  id: '/about',
+  path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -42,6 +51,11 @@ const AuthRoute = AuthRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContactRoute = ContactRouteImport.update({
+  id: '/contact',
+  path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CycleRoute = CycleRouteImport.update({
@@ -104,6 +118,11 @@ const PlansRoute = PlansRouteImport.update({
   path: '/plans',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -119,6 +138,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsRoute = UsRouteImport.update({
   id: '/us',
   path: '/us',
@@ -127,8 +151,10 @@ const UsRoute = UsRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/contact': typeof ContactRoute
   '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
@@ -141,15 +167,19 @@ export interface FileRoutesByFullPath {
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/contact': typeof ContactRoute
   '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
@@ -162,16 +192,20 @@ export interface FileRoutesByTo {
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/us': typeof UsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/about': typeof AboutRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/contact': typeof ContactRoute
   '/cycle': typeof CycleRoute
   '/daily': typeof DailyRoute
   '/fun': typeof FunRoute
@@ -184,17 +218,21 @@ export interface FileRoutesById {
   '/onboarding': typeof OnboardingRoute
   '/partner-profile': typeof PartnerProfileRoute
   '/plans': typeof PlansRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
   '/security': typeof SecurityRoute
   '/settings': typeof SettingsRoute
+  '/terms': typeof TermsRoute
   '/us': typeof UsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/about'
     | '/auth'
     | '/chat'
+    | '/contact'
     | '/cycle'
     | '/daily'
     | '/fun'
@@ -207,15 +245,19 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/partner-profile'
     | '/plans'
+    | '/privacy'
     | '/profile'
     | '/security'
     | '/settings'
+    | '/terms'
     | '/us'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/about'
     | '/auth'
     | '/chat'
+    | '/contact'
     | '/cycle'
     | '/daily'
     | '/fun'
@@ -228,15 +270,19 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/partner-profile'
     | '/plans'
+    | '/privacy'
     | '/profile'
     | '/security'
     | '/settings'
+    | '/terms'
     | '/us'
   id:
     | '__root__'
     | '/'
+    | '/about'
     | '/auth'
     | '/chat'
+    | '/contact'
     | '/cycle'
     | '/daily'
     | '/fun'
@@ -249,16 +295,20 @@ export interface FileRouteTypes {
     | '/onboarding'
     | '/partner-profile'
     | '/plans'
+    | '/privacy'
     | '/profile'
     | '/security'
     | '/settings'
+    | '/terms'
     | '/us'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AboutRoute: typeof AboutRoute
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
+  ContactRoute: typeof ContactRoute
   CycleRoute: typeof CycleRoute
   DailyRoute: typeof DailyRoute
   FunRoute: typeof FunRoute
@@ -271,9 +321,11 @@ export interface RootRouteChildren {
   OnboardingRoute: typeof OnboardingRoute
   PartnerProfileRoute: typeof PartnerProfileRoute
   PlansRoute: typeof PlansRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
   SecurityRoute: typeof SecurityRoute
   SettingsRoute: typeof SettingsRoute
+  TermsRoute: typeof TermsRoute
   UsRoute: typeof UsRoute
 }
 
@@ -284,6 +336,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/about': {
+      id: '/about'
+      path: '/about'
+      fullPath: '/about'
+      preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -298,6 +357,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contact': {
+      id: '/contact'
+      path: '/contact'
+      fullPath: '/contact'
+      preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cycle': {
@@ -384,6 +450,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlansRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -405,6 +478,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/us': {
       id: '/us'
       path: '/us'
@@ -417,8 +497,10 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AboutRoute: AboutRoute,
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
+  ContactRoute: ContactRoute,
   CycleRoute: CycleRoute,
   DailyRoute: DailyRoute,
   FunRoute: FunRoute,
@@ -431,9 +513,11 @@ const rootRouteChildren: RootRouteChildren = {
   OnboardingRoute: OnboardingRoute,
   PartnerProfileRoute: PartnerProfileRoute,
   PlansRoute: PlansRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
   SecurityRoute: SecurityRoute,
   SettingsRoute: SettingsRoute,
+  TermsRoute: TermsRoute,
   UsRoute: UsRoute,
 }
 export const routeTree = rootRouteImport
