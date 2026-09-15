@@ -1030,11 +1030,11 @@ function Chat({
             </button>
           </div>
         )}
-        <header className="relative z-40 flex h-16 shrink-0 items-center border-b border-line/25 bg-paper/95 px-4 backdrop-blur-md sm:h-[72px] sm:px-5">
+        <header className="relative z-40 flex min-h-16 shrink-0 items-center gap-2 border-b border-line/25 bg-paper/95 px-2 backdrop-blur-md sm:min-h-[72px] sm:gap-3 sm:px-4">
           <Link
             to="/partner-profile"
             aria-label={`Open ${partnerName}'s profile`}
-            className="absolute left-3 top-1/2 z-10 -translate-y-1/2 sm:left-4"
+            className="shrink-0"
           >
             <div className="relative">
               <JivDoll
@@ -1049,7 +1049,8 @@ function Chat({
               />
             </div>
           </Link>
-          <div className="mx-auto flex min-w-0 items-center gap-2.5 pl-14 pr-12">
+
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
             <Link
               to="/"
               aria-label="Home"
@@ -1057,7 +1058,7 @@ function Chat({
             >
               <ArrowLeft className="size-3.5" />
             </Link>
-            <Link to="/partner-profile" className="min-w-0 rounded-xl px-1 py-1 text-left">
+            <Link to="/partner-profile" className="min-w-0 max-w-full rounded-xl px-1 py-1 text-left">
               <p className="truncate font-display text-lg italic leading-none sm:text-xl">
                 {partnerName}
               </p>
@@ -1069,47 +1070,51 @@ function Chat({
               </p>
             </Link>
           </div>
-          <button
-            type="button"
-            aria-label="Start voice call"
-            onClick={() => setCallStart({ kind: "voice", nonce: Date.now() })}
-            className="absolute right-[132px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[144px]"
-          >
-            <Phone className="size-3.5 text-ink-soft" />
-          </button>
-          <button
-            type="button"
-            aria-label="Start video call"
-            onClick={() => setCallStart({ kind: "video", nonce: Date.now() })}
-            className="absolute right-[96px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[108px]"
-          >
-            <Video className="size-3.5 text-ink-soft" />
-          </button>
-          <button
-            type="button"
-            aria-label="Search conversation"
-            onClick={() => setSearchOpen((v) => !v)}
-            className={`absolute right-3 top-1/2 shrink-0 -translate-y-1/2 rounded-full p-2 ring-1 ring-cream/60 sm:right-4 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
-          >
-            <Search className="size-3.5 text-ink-soft" />
-          </button>
-          <button
-            type="button"
-            aria-label="Chat settings"
-            onClick={() => setOptionsOpen((v) => !v)}
-            className="absolute right-[84px] top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-[92px]"
-          >
-            <Settings2 className="size-3.5 text-ink-soft" />
-          </button>
-          <button
-            type="button"
-            aria-label="Shared media"
-            onClick={() => setMediaOpen(true)}
-            className="absolute right-12 top-1/2 -translate-y-1/2 rounded-full bg-cream/45 p-2 ring-1 ring-cream/60 sm:right-14"
-          >
-            <Images className="size-3.5 text-ink-soft" />
-          </button>
-          <div className="absolute right-[170px] top-[calc(50%+34px)] hidden gap-1 sm:flex">
+
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
+            <button
+              type="button"
+              aria-label="Start voice call"
+              onClick={() => setCallStart({ kind: "voice", nonce: Date.now() })}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream/45 ring-1 ring-cream/60 sm:size-9"
+            >
+              <Phone className="size-3.5 text-ink-soft" />
+            </button>
+            <button
+              type="button"
+              aria-label="Start video call"
+              onClick={() => setCallStart({ kind: "video", nonce: Date.now() })}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream/45 ring-1 ring-cream/60 sm:size-9"
+            >
+              <Video className="size-3.5 text-ink-soft" />
+            </button>
+            <button
+              type="button"
+              aria-label="Chat settings"
+              onClick={() => setOptionsOpen((v) => !v)}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream/45 ring-1 ring-cream/60 sm:size-9"
+            >
+              <Settings2 className="size-3.5 text-ink-soft" />
+            </button>
+            <button
+              type="button"
+              aria-label="Shared media"
+              onClick={() => setMediaOpen(true)}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-cream/45 ring-1 ring-cream/60 sm:size-9"
+            >
+              <Images className="size-3.5 text-ink-soft" />
+            </button>
+            <button
+              type="button"
+              aria-label="Search conversation"
+              onClick={() => setSearchOpen((v) => !v)}
+              className={`grid size-8 shrink-0 place-items-center rounded-full ring-1 ring-cream/60 sm:size-9 ${searchOpen ? "bg-cream" : "bg-cream/45"}`}
+            >
+              <Search className="size-3.5 text-ink-soft" />
+            </button>
+          </div>
+
+          <div className="absolute right-2 top-[calc(100%+4px)] hidden gap-1 sm:right-4 sm:flex">
             <button
               type="button"
               onClick={() => setVaultOpen("pinned")}

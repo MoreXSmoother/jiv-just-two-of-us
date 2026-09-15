@@ -170,7 +170,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
     <div className="min-h-screen paper-grain bg-paper text-ink text-sm">
       <div className="mx-auto w-full max-w-3xl">
         {/* Header */}
-        <header className="flex items-end justify-between px-5 pb-5 pt-6">
+        <header className="flex flex-col gap-4 px-4 pb-5 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-5 sm:pb-5 sm:pt-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="rise">
             <JivLogo className="h-10 w-10 text-ink" />
             <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.25em] text-ink-soft">
@@ -237,7 +237,7 @@ function Journal({ data, userId }: { data: HomeData; userId: string }) {
               </Link>
             </div>
           </div>
-          <div className="rise text-right [animation-delay:80ms]">
+          <div className="rise text-left lg:text-right [animation-delay:80ms]">
             <p className="font-display text-lg italic leading-tight">
               {profile.display_name} &amp; {partner?.display_name ?? "…"}
             </p>

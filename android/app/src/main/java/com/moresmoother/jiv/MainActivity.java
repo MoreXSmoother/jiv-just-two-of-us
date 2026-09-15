@@ -6,8 +6,12 @@ import android.app.NotificationManager;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.WebView;
 
+import androidx.core.graphics.Insets;
 import androidx.core.app.ActivityCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -19,8 +23,24 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        installSystemBarInsets();
         createNotificationChannel();
         requestNotificationPermission();
+    }
+
+
+    private void installSystemBarInsets() {
+        WebView webView = getBridge().getWebView();
+        ViewCompat.setOnApplyWindowInsetsListener(webView, (view, windowInsets) -> {
+            int types = WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout();
+            Insets bars = windowInsets.getInsets(types);
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return new WindowInsetsCompat.Builder(windowInsets)
+                    .setInsets(types, Insets.NONE)
+                    .build();
+        });
+        ViewCompat.requestApplyInsets(webView);
     }
 
     private void requestNotificationPermission() {
