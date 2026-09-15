@@ -21,7 +21,7 @@ revoke all on table public.cycle_settings from anon, authenticated;
 -- Disable client execution of cycle-related RPCs, regardless of their argument signature.
 do $$
 declare
-  fn record;
+  fn regprocedure;
 begin
   for fn in
     select p.oid::regprocedure
