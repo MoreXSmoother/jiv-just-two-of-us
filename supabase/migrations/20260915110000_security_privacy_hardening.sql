@@ -3,15 +3,16 @@
 
 -- Keep Storage buckets explicit and bounded. The Memories bucket is required by the
 -- existing memory upload flow and was missing from the live bucket list during audit.
-insert into storage.buckets (id, name, public, file_size_limit)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values
-  ('avatars', 'avatars', true, 5 * 1024 * 1024),
-  ('chat-media', 'chat-media', false, 25 * 1024 * 1024),
-  ('memories', 'memories', false, 10 * 1024 * 1024)
+  ('avatars', 'avatars', true, 5 * 1024 * 1024, array['image/jpeg','image/png','image/webp']),
+  ('chat-media', 'chat-media', false, 25 * 1024 * 1024, null),
+  ('memories', 'memories', false, 10 * 1024 * 1024, array['image/jpeg','image/png','image/webp','image/gif']))
 on conflict (id) do update
 set
   public = excluded.public,
-  file_size_limit = excluded.file_size_limit;
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 -- Cycle Tracking is intentionally unavailable while the product is minors-capable.
 -- Keep the tables/data in place, but prevent direct Data API access by client roles.
@@ -48,3 +49,82 @@ revoke execute on function public.sync_cycle_settings_user_id() from public, ano
 revoke execute on function public.sync_plan_events_date() from public, anon, authenticated;
 revoke execute on function public.sync_us_dates_on_date() from public, anon, authenticated;
 revoke execute on function public.touch_updated_at() from public, anon, authenticated;
+
+-- The app creates pairs through the guarded RPC, not by direct table INSERT.
+-- Remove the broad INSERT path so clients cannot create arbitrary orphan spaces.
+revoke insert on table public.pairs from anon, authenticated;
+
+-- The app is authenticated-only. Remove anonymous Data API table access entirely.
+do $$
+declare
+  rel regclass;
+begin
+  for rel in
+    select c.oid::regclass
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r','p')
+  loop
+    execute format('revoke all on table %s from anon', rel);
+  end loop;
+end $$;
+
+-- The client only needs DML/SELECT on these tables; REFERENCES/TRIGGER/TRUNCATE
+-- are not application privileges and should not be exposed through the Data API.
+do $$
+declare
+  rel regclass;
+begin
+  for rel in
+    select c.oid::regclass
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relkind in ('r','p')
+  loop
+    execute format('revoke references, trigger, truncate on table %s from authenticated', rel);
+  end loop;
+end $$;
+
+-- Prevent future migrations from accidentally restoring anonymous table access.
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on sequences from anon;
+alter default privileges in schema public revoke execute on functions from public;
+
+-- Love Letters are private time capsules: only the author may edit/delete, and
+-- a recipient cannot see the letter until its delivery time. This closes the
+-- previous policy gap where a partner could read drafts/future metadata or alter
+-- another person's letter via direct API calls.
+drop policy if exists love_letters_delete_pair on public.love_letters;
+drop policy if exists love_letters_update_pair on public.love_letters;
+drop policy if exists love_letters_select_pair on public.love_letters;
+
+create policy love_letters_select_pair on public.love_letters
+for select to authenticated
+using (
+  (select current_pair_id()) = pair_id
+  and (
+    author_id = (select auth.uid())
+    or sender_id = (select auth.uid())
+    or (deliver_at is not null and deliver_at <= now())
+  )
+);
+
+create policy love_letters_update_own on public.love_letters
+for update to authenticated
+using (
+  (select current_pair_id()) = pair_id
+  and (author_id = (select auth.uid()) or sender_id = (select auth.uid()))
+)
+with check (
+  (select current_pair_id()) = pair_id
+  and (author_id = (select auth.uid()) or sender_id = (select auth.uid()))
+);
+
+create policy love_letters_delete_own on public.love_letters
+for delete to authenticated
+using (
+  (select current_pair_id()) = pair_id
+  and (author_id = (select auth.uid()) or sender_id = (select auth.uid()))
+);
