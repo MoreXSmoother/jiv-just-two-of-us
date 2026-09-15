@@ -30,6 +30,7 @@ type StorageClient = ReturnType<
 async function removeFolderObjects(storage: StorageClient, bucket: string, folder: string) {
   const pageSize = 1000;
   let offset = 0;
+  const paths: string[] = [];
 
   while (true) {
     const { data, error } = await storage
@@ -37,18 +38,17 @@ async function removeFolderObjects(storage: StorageClient, bucket: string, folde
       .list(folder, { limit: pageSize, offset });
     if (error) throw error;
 
-    const paths = (data ?? [])
-      .filter((item) => !!item.id && !!item.name)
-      .map((item) => `${folder}/${item.name}`);
-
-    if (paths.length) {
-      const { error: removeError } = await storage.from(bucket).remove(paths);
-      if (removeError) throw removeError;
-    }
+    paths.push(
+      ...(data ?? [])
+        .filter((item) => !!item.id && !!item.name)
+        .map((item) => `${folder}/${item.name}`),
+    );
 
     if (!data || data.length < pageSize) break;
     offset += pageSize;
   }
+
+  await removeExactObjects(storage, bucket, paths);
 }
 
 async function removeExactObjects(storage: StorageClient, bucket: string, paths: string[]) {
