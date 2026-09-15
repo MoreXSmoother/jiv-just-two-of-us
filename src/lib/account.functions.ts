@@ -31,7 +31,7 @@ async function removeFolderObjects(
   const { data, error } = await storage.from(bucket).list(folder, { limit: 1000, offset: 0 });
   if (error) throw error;
   const paths = (data ?? [])
-    .filter((item) => item.name && !item.id?.endsWith("/"))
+    .filter((item) => !!item.id && !!item.name)
     .map((item) => `${folder}/${item.name}`);
   if (!paths.length) return;
   const { error: removeError } = await storage.from(bucket).remove(paths);
