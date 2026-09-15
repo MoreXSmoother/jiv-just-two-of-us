@@ -1,10 +1,12 @@
 import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
 import {
   PushNotifications,
   type ActionPerformed,
   type Token,
 } from "@capacitor/push-notifications";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 function isAndroidNative() {
   return Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
@@ -17,7 +19,14 @@ async function saveToken(userId: string, token: string) {
     { token, user_id: userId, platform: "android" },
     { onConflict: "token" },
   );
-  if (error) console.error("[Jiv push] token save failed", error);
+  if (error) {
+    console.error("[Jiv push] token save failed", error);
+    toast.error("Jiv notifications could not be connected");
+    return false;
+  }
+  localStorage.removeItem(PENDING_TOKEN_KEY);
+  console.info("[Jiv push] token saved for current account");
+  return true;
 }
 
 async function removeToken(token: string) {
@@ -28,11 +37,35 @@ async function removeToken(token: string) {
 export async function setupAndroidPushNotifications(userId?: string) {
   if (!isAndroidNative()) return;
 
+  let currentUserId = userId;
+  let latestToken: string | undefined;
+
+  const registration = await PushNotifications.addListener("registration", (token: Token) => {
+    latestToken = token.value;
+    console.info("[Jiv push] FCM registration received", token.value.slice(0, 12));
+    localStorage.setItem(PENDING_TOKEN_KEY, token.value);
+    if (currentUserId) void saveToken(currentUserId, token.value);
+  });
+  const registrationError = await PushNotifications.addListener("registrationError", (error) => {
+    console.error("[Jiv push] registration failed", error);
+    toast.error("Jiv notifications could not be registered");
+  });
+  const received = await PushNotifications.addListener("pushNotificationReceived", (notification) => {
+    console.info("[Jiv push] foreground notification", notification.id);
+  });
+  const actionPerformed = await PushNotifications.addListener("pushNotificationActionPerformed", (action: ActionPerformed) => {
+    const link = action.notification.data?.link;
+    if (typeof link === "string" && link.startsWith("/")) window.location.assign(link);
+    else window.location.assign("/notifications");
+  });
+  const appState = await App.addListener("appStateChange", ({ isActive }) => {
+    if (!isActive) return;
+    if (currentUserId && latestToken) void saveToken(currentUserId, latestToken);
+    void PushNotifications.register();
+  });
+
   const pendingToken = localStorage.getItem(PENDING_TOKEN_KEY);
-  if (userId && pendingToken) {
-    await saveToken(userId, pendingToken);
-    localStorage.removeItem(PENDING_TOKEN_KEY);
-  }
+  if (currentUserId && pendingToken) await saveToken(currentUserId, pendingToken);
 
   try {
     await PushNotifications.createChannel({
@@ -54,37 +87,29 @@ export async function setupAndroidPushNotifications(userId?: string) {
     receive = requested.receive;
   }
   if (receive !== "granted") {
-    console.info("[Jiv push] notification permission not granted");
-    return;
+    console.warn("[Jiv push] notification permission not granted", receive);
+    toast.error("Jiv notifications are off — enable them in Android Settings");
+    return async () => {
+      await Promise.allSettled([
+        registration.remove(),
+        registrationError.remove(),
+        received.remove(),
+        actionPerformed.remove(),
+        appState.remove(),
+      ]);
+    };
   }
-
-  const registrations = [
-    PushNotifications.addListener("registration", (token: Token) => {
-      console.info("[Jiv push] FCM registration received", token.value.slice(0, 12));
-      localStorage.setItem(PENDING_TOKEN_KEY, token.value);
-      if (userId) {
-        void saveToken(userId, token.value).then(() => {
-          localStorage.removeItem(PENDING_TOKEN_KEY);
-        });
-      }
-    }),
-    PushNotifications.addListener("registrationError", (error) => {
-      console.error("[Jiv push] registration failed", error);
-    }),
-    PushNotifications.addListener("pushNotificationReceived", (notification) => {
-      console.info("[Jiv push] foreground notification", notification.id);
-    }),
-    PushNotifications.addListener("pushNotificationActionPerformed", (action: ActionPerformed) => {
-      const link = action.notification.data?.link;
-      if (typeof link === "string" && link.startsWith("/")) window.location.assign(link);
-      else window.location.assign("/notifications");
-    }),
-  ];
 
   await PushNotifications.register();
 
   return async () => {
-    await Promise.allSettled(registrations.map((listener) => listener.remove()));
+    await Promise.allSettled([
+      registration.remove(),
+      registrationError.remove(),
+      received.remove(),
+      actionPerformed.remove(),
+      appState.remove(),
+    ]);
   };
 }
 
