@@ -15,3 +15,4 @@ After a message is inserted, the web client invokes the authenticated `send-chat
 The Edge Function requires the production secret `FIREBASE_SERVICE_ACCOUNT_JSON`. Never commit the service-account JSON or put it in the Android app.
 
 <!-- Production deployment trigger: Android push runtime is platform-gated. -->
+<!-- Production deployment check: push registration must reach the live web bundle. -->
