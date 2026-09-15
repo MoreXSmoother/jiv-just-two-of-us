@@ -23,30 +23,42 @@ function assertRecentlyVerified(claims: unknown) {
   }
 }
 
-async function removeFolderObjects(
-  storage: ReturnType<typeof import("@supabase/supabase-js").createClient>["storage"],
-  bucket: string,
-  folder: string,
-) {
-  const { data, error } = await storage.from(bucket).list(folder, { limit: 1000, offset: 0 });
-  if (error) throw error;
-  const paths = (data ?? [])
-    .filter((item) => !!item.id && !!item.name)
-    .map((item) => `${folder}/${item.name}`);
-  if (!paths.length) return;
-  const { error: removeError } = await storage.from(bucket).remove(paths);
-  if (removeError) throw removeError;
+type StorageClient = ReturnType<
+  typeof import("@supabase/supabase-js").createClient
+>["storage"];
+
+async function removeFolderObjects(storage: StorageClient, bucket: string, folder: string) {
+  const pageSize = 1000;
+  let offset = 0;
+
+  while (true) {
+    const { data, error } = await storage
+      .from(bucket)
+      .list(folder, { limit: pageSize, offset });
+    if (error) throw error;
+
+    const paths = (data ?? [])
+      .filter((item) => !!item.id && !!item.name)
+      .map((item) => `${folder}/${item.name}`);
+
+    if (paths.length) {
+      const { error: removeError } = await storage.from(bucket).remove(paths);
+      if (removeError) throw removeError;
+    }
+
+    if (!data || data.length < pageSize) break;
+    offset += pageSize;
+  }
 }
 
-async function removeExactObjects(
-  storage: ReturnType<typeof import("@supabase/supabase-js").createClient>["storage"],
-  bucket: string,
-  paths: string[],
-) {
+async function removeExactObjects(storage: StorageClient, bucket: string, paths: string[]) {
   const cleanPaths = paths.filter(Boolean);
-  if (!cleanPaths.length) return;
-  const { error } = await storage.from(bucket).remove(cleanPaths);
-  if (error) throw error;
+  const chunkSize = 1000;
+  for (let index = 0; index < cleanPaths.length; index += chunkSize) {
+    const chunk = cleanPaths.slice(index, index + chunkSize);
+    const { error } = await storage.from(bucket).remove(chunk);
+    if (error) throw error;
+  }
 }
 
 /** Unlinks only the signed-in user after a fresh password/email verification. */
