@@ -40,6 +40,10 @@ export async function setupAndroidPushNotifications(userId?: string) {
   let currentUserId = userId;
   let latestToken: string | undefined;
 
+  const { data: sessionData } = await supabase.auth.getSession();
+  currentUserId = sessionData.session?.user.id ?? currentUserId;
+  console.info("[Jiv push] active account", currentUserId ? "resolved" : "missing");
+
   const registration = await PushNotifications.addListener("registration", (token: Token) => {
     latestToken = token.value;
     console.info("[Jiv push] FCM registration received", token.value.slice(0, 12));
@@ -57,6 +61,10 @@ export async function setupAndroidPushNotifications(userId?: string) {
     const link = action.notification.data?.link;
     if (typeof link === "string" && link.startsWith("/")) window.location.assign(link);
     else window.location.assign("/notifications");
+  });
+  const authState = supabase.auth.onAuthStateChange((_event, session) => {
+    currentUserId = session?.user.id;
+    if (currentUserId && latestToken) void saveToken(currentUserId, latestToken);
   });
   const appState = await App.addListener("appStateChange", ({ isActive }) => {
     if (!isActive) return;
@@ -95,6 +103,7 @@ export async function setupAndroidPushNotifications(userId?: string) {
         registrationError.remove(),
         received.remove(),
         actionPerformed.remove(),
+        authState.data.subscription.unsubscribe(),
         appState.remove(),
       ]);
     };
@@ -108,6 +117,7 @@ export async function setupAndroidPushNotifications(userId?: string) {
       registrationError.remove(),
       received.remove(),
       actionPerformed.remove(),
+      authState.data.subscription.unsubscribe(),
       appState.remove(),
     ]);
   };
