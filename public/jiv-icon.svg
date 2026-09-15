@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="32" fill="#f7efe2"/><path d="M64 94C38 78 23 63 23 45c0-11 8-20 19-20 10 0 17 6 22 14 5-8 12-14 22-14 11 0 19 9 19 20 0 18-15 33-41 49z" fill="#b86f64"/><path d="M48 53c5-8 10-12 16-12s11 4 16 12c-6-4-11-6-16-6s-10 2-16 6z" fill="#f7efe2" opacity=".9"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 35 300 220" role="img" aria-labelledby="title desc">
+<title id="title">Jiv</title>
+<desc id="desc">Jiv 3D cream and rose-gold monogram with a heart.</desc>
+<defs>
+<linearGradient id="face" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fffaf0"/><stop offset=".48" stop-color="#f7ead8"/><stop offset="1" stop-color="#ead4bd"/></linearGradient>
+<linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d7a17d"/><stop offset=".5" stop-color="#a9674f"/><stop offset="1" stop-color="#7e493c"/></linearGradient>
+<filter id="shadow" x="-30%" y="-30%" width="170%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#7d4d42" flood-opacity=".24"/></filter>
+</defs>
+<g filter="url(#shadow)" font-family="Georgia, 'Times New Roman', serif" font-size="244" font-weight="700" letter-spacing="-16">
+<text x="92" y="226" fill="#7f493c" opacity=".95">J</text>
+<text x="92" y="218" fill="url(#edge)">J</text>
+<text x="92" y="210" fill="url(#face)" stroke="#c18468" stroke-width="3" paint-order="stroke">J</text>
+</g>
+<path d="M321 57c-12-18-40-16-44 7-3-23-32-25-44-7-13 20 5 43 44 67 39-24 57-47 44-67z" fill="#f1c8bd" stroke="#b77a62" stroke-width="5" filter="url(#shadow)"/>
+<path d="M248 62c8-8 18-8 28 1" fill="none" stroke="#fff8f1" stroke-width="5" stroke-linecap="round" opacity=".75"/>
+</svg>
