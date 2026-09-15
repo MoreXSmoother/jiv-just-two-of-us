@@ -32,7 +32,9 @@ export async function setupAndroidNativeShell() {
 
   await Promise.allSettled([
     StatusBar.setStyle({ style: Style.Light }),
-    StatusBar.setOverlaysWebView({ overlay: true }),
+    // Keep the web UI below Android's status bar. This avoids the header being
+    // covered by status icons/notches on Android 15+ edge-to-edge devices.
+    StatusBar.setOverlaysWebView({ overlay: false }),
     Keyboard.setResizeMode({ mode: KeyboardResize.Body }),
   ]);
 
@@ -52,9 +54,6 @@ export async function setupAndroidNativeShell() {
     const query = callback.searchParams.toString();
     const target = query ? `/auth?${query}` : "/auth";
 
-    // Reload the same WebView so Supabase Auth can process the PKCE callback
-    // during client initialization. The WebView localStorage (including the
-    // PKCE verifier created before opening the browser) is preserved.
     window.location.replace(target);
   };
 
