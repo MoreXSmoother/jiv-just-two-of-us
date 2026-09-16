@@ -623,29 +623,44 @@ function Chat({
     onSuccess: (message) => {
       console.info("[Jiv push] invoking send-chat-push", { message_id: message.id });
       toast.info("Push: sending…", { id: "jiv-push-diagnostic" });
-      void supabase.functions.invoke("send-chat-push", {
-        body: { message_id: message.id },
-      }).then(({ data, error }) => {
-        if (error) {
-          console.error("Jiv push invoke failed", error);
-          toast.error(`Push invoke failed: ${error.message}`, { id: "jiv-push-diagnostic", duration: 7000 });
-          return;
+      void (async () => {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          const accessToken = sessionData.session?.access_token;
+          if (!accessToken) throw new Error("No active session");
+          const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || "https://cutyllluzgyimmaxejfc.supabase.co";
+          const publishableKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_ANON_KEY"];
+          const response = await fetch(`${supabaseUrl}/functions/v1/send-chat-push`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              apikey: publishableKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ message_id: message.id }),
+          });
+          const raw = await response.text();
+          let data: any = null;
+          try { data = raw ? JSON.parse(raw) : null; } catch { data = { raw }; }
+          console.info("[Jiv push] delivery response", { status: response.status, data });
+          if (!response.ok) {
+            throw new Error(data?.error || data?.message || raw || `HTTP ${response.status}`);
+          }
+          if (data?.failed > 0) {
+            const detail = data.results?.find((result: { ok?: boolean }) => !result.ok)?.detail;
+            toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed", { id: "jiv-push-diagnostic", duration: 7000 });
+            return;
+          }
+          if (data?.sent > 0) {
+            toast.success(`Push sent ✓ (${data.sent}/${data.total})`, { id: "jiv-push-diagnostic", duration: 5000 });
+            return;
+          }
+          toast.warning(`Push not sent: ${data?.reason || data?.error || data?.raw || "empty response"}`, { id: "jiv-push-diagnostic", duration: 7000 });
+        } catch (error) {
+          console.error("Jiv push request failed", error);
+          toast.error(`Push request failed: ${error instanceof Error ? error.message : String(error)}`, { id: "jiv-push-diagnostic", duration: 7000 });
         }
-        console.info("[Jiv push] delivery result", data);
-        if (data?.failed > 0) {
-          const detail = data.results?.find((result: { ok?: boolean }) => !result.ok)?.detail;
-          toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed", { id: "jiv-push-diagnostic", duration: 7000 });
-          return;
-        }
-        if (data?.sent > 0) {
-          toast.success(`Push sent ✓ (${data.sent}/${data.total})`, { id: "jiv-push-diagnostic", duration: 5000 });
-          return;
-        }
-        toast.warning(`Push not sent: ${data?.reason ?? "unknown result"}`, { id: "jiv-push-diagnostic", duration: 7000 });
-      }).catch((error) => {
-        console.error("Jiv push send failed", error);
-        toast.error(`Push request failed: ${error instanceof Error ? error.message : String(error)}`, { id: "jiv-push-diagnostic", duration: 7000 });
-      });
+      })();
       setDraft("");
       setReplying(null);
       shouldAutoScroll.current = true;
