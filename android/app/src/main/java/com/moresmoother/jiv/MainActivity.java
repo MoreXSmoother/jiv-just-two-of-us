@@ -24,7 +24,6 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         installSystemBarInsets();
         createNotificationChannel();
-        requestNotificationPermission();
     }
 
 
@@ -40,20 +39,6 @@ public class MainActivity extends BridgeActivity {
                     .build();
         });
         ViewCompat.requestApplyInsets(webView);
-    }
-
-    private void requestNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(
-                    this,
-                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
-                    NOTIFICATION_PERMISSION_REQUEST
-            );
-            return;
-        }
-
     }
 
     private void createNotificationChannel() {

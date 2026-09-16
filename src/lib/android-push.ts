@@ -97,18 +97,11 @@ export async function setupAndroidPushNotifications(userId?: string) {
   if (receive !== "granted") {
     console.warn("[Jiv push] notification permission not granted", receive);
     toast.error("Jiv notifications are off — enable them in Android Settings");
-    return async () => {
-      await Promise.allSettled([
-        registration.remove(),
-        registrationError.remove(),
-        received.remove(),
-        actionPerformed.remove(),
-        authState.data.subscription.unsubscribe(),
-        appState.remove(),
-      ]);
-    };
   }
 
+  // FCM token registration is independent of POST_NOTIFICATIONS permission.
+  // Always register so the token can be persisted even if the user must enable
+  // notification display later in Android Settings.
   await PushNotifications.register();
 
   return async () => {
