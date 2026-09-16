@@ -15,10 +15,10 @@ function isAndroidNative() {
 const PENDING_TOKEN_KEY = "jiv:android-push-token";
 
 async function saveToken(userId: string, token: string) {
-  const { error } = await supabase.from("push_tokens").upsert(
-    { token, user_id: userId, platform: "android" },
-    { onConflict: "token" },
-  );
+  const { error } = await supabase.rpc("register_push_token", {
+    p_token: token,
+    p_platform: "android",
+  });
   if (error) {
     console.error("[Jiv push] token save failed", error);
     toast.error("Jiv notifications could not be connected");
@@ -99,9 +99,6 @@ export async function setupAndroidPushNotifications(userId?: string) {
     toast.error("Jiv notifications are off — enable them in Android Settings");
   }
 
-  // FCM token registration is independent of POST_NOTIFICATIONS permission.
-  // Always register so the token can be persisted even if the user must enable
-  // notification display later in Android Settings.
   await PushNotifications.register();
 
   return async () => {
