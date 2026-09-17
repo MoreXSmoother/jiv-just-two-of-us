@@ -32,6 +32,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
     private static final String GROUP_PREFIX = "jiv_conversation_";
     private static final String PREFS = "jiv_native_notifications";
     private static final String KEY_REPLY = "jiv_reply_text";
+    private static final String KEY_FOREGROUND = "activity_foreground";
     private static final int MAX_MESSAGES = 8;
     private static final long BURST_WINDOW_MS = 2200L;
 
@@ -42,6 +43,8 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
         String pairId = data.get("pair_id");
         String messageId = data.get("message_id");
         if (TextUtils.isEmpty(pairId) || TextUtils.isEmpty(messageId)) return;
+
+        if (getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_FOREGROUND, false)) return;
 
         String channelId = "jiv_pair_" + pairId;
         String sender = safe(data.get("sender_name"), "Your person");
@@ -124,7 +127,11 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
                 .setShowWhen(true)
                 .setNumber(history.size());
 
-        NotificationManagerCompat.from(this).notify(notificationId, builder.build());
+        try {
+            NotificationManagerCompat.from(this).notify(notificationId, builder.build());
+        } catch (SecurityException ignored) {
+            // Notification permission may be denied; never crash the messaging service.
+        }
     }
 
     private void ensureChannel(String channelId, String sender) {
