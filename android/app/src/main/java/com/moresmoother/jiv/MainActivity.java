@@ -41,6 +41,10 @@ public class MainActivity extends BridgeActivity {
         String messageId = uri == null ? intent.getStringExtra("message_id") : uri.getQueryParameter("message_id");
         String pairId = uri == null ? intent.getStringExtra("pair_id") : uri.getQueryParameter("pair_id");
         String action = intent.getAction();
+        if ("com.moresmoother.jiv.MARK_READ".equals(action) && pairId != null) {
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.cancel(stableNotificationId(pairId));
+        }
 
         CharSequence replyResult = null;
         Bundle remoteResults = RemoteInput.getResultsFromIntent(intent);
@@ -80,6 +84,11 @@ public class MainActivity extends BridgeActivity {
                     .build();
         });
         ViewCompat.requestApplyInsets(webView);
+    }
+
+    private int stableNotificationId(String pairId) {
+        int id = pairId.hashCode() & 0x7fffffff;
+        return id == 0 ? 1 : id;
     }
 
     private void createNotificationChannel() {

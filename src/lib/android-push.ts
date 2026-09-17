@@ -60,11 +60,31 @@ function consumeChatNavigation() {
   } catch { /* Ignore malformed navigation state. */ }
 }
 
-function openNotification(detail: { messageId?: string; pairId?: string; reply?: string }) {
+async function markMessageRead(messageId?: string) {
+  if (!messageId) return;
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    if (!sessionData.session) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase
+      .from("message_reads")
+      .upsert({ message_id: messageId, user_id: sessionData.session.user.id, read_at: readAt }, { onConflict: "message_id,user_id" });
+    if (error) console.error("[Jiv push] mark read failed", error);
+  } catch (error) {
+    console.error("[Jiv push] mark read failed", error);
+  }
+}
+
+function openNotification(detail: { messageId?: string; pairId?: string; reply?: string; action?: string }) {
   const messageId = detail.messageId?.trim();
   const pairId = detail.pairId?.trim();
   const reply = detail.reply?.trim();
+  const action = detail.action?.trim();
   if (!messageId && !pairId && !reply) return;
+  if (action === "com.moresmoother.jiv.MARK_READ") {
+    void markMessageRead(messageId);
+    return;
+  }
   if (reply) {
     try { localStorage.setItem(REPLY_KEY, JSON.stringify({ reply, pairId, messageId })); } catch { /* Ignore storage failures. */ }
   }
