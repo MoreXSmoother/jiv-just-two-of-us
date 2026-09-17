@@ -32,13 +32,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
-    protected void onResume() {
+    public void onResume() {
         super.onResume();
         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FOREGROUND, true).apply();
     }
 
     @Override
-    protected void onPause() {
+    public void onPause() {
         getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FOREGROUND, false).apply();
         super.onPause();
     }
