@@ -118,7 +118,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
                 .setLocusId(new LocusIdCompat(shortcutId))
                 .addPerson(senderPerson)
                 .addAction(replyAction)
-                .addInvisibleAction(markReadAction)
+                .addAction(markReadAction)
                 .setBubbleMetadata(bubble)
                 .setWhen(when)
                 .setShowWhen(true)

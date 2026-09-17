@@ -65,11 +65,21 @@ public class MainActivity extends BridgeActivity {
 
     private void emitToWeb(String detailJson) {
         WebView webView = getBridge().getWebView();
+        deliverToWebWhenReady(webView, detailJson, 0);
+    }
+
+    private void deliverToWebWhenReady(WebView webView, String detailJson, int attempt) {
         String js = "(function(){const d=" + detailJson + ";" +
                 "try{localStorage.setItem('jiv:native-notification',JSON.stringify(d));}catch(e){}" +
-                "window.dispatchEvent(new CustomEvent('jiv:native-notification',{detail:d}));" +
+                "if(document.readyState!=='loading'){window.dispatchEvent(new CustomEvent('jiv:native-notification',{detail:d}));}" +
                 "})();";
-        webView.postDelayed(() -> webView.evaluateJavascript(js, null), 700);
+        webView.postDelayed(() -> {
+            webView.evaluateJavascript(js, value -> {
+                if (attempt < 20 && (webView.getUrl() == null || webView.getUrl().equals("about:blank"))) {
+                    deliverToWebWhenReady(webView, detailJson, attempt + 1);
+                }
+            });
+        }, attempt == 0 ? 700 : 300);
     }
 
     private void installSystemBarInsets() {
