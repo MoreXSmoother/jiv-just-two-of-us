@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/jiv-notification-2-0
+      - feature/jiv-notification-2-0-rebuild
   pull_request:
     branches:
       - main
