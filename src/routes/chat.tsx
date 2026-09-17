@@ -661,9 +661,17 @@ function Chat({
           if (!response.ok) {
             throw new Error(data?.error || data?.message || raw || `HTTP ${response.status}`);
           }
+          if (data?.failed > 0 && data?.sent > 0) {
+            const unregistered = (data.results ?? []).filter((result: { ok?: boolean; status?: string }) => !result.ok && result.status === "UNREGISTERED").length;
+            const detail = unregistered > 0
+              ? `Push sent ✓ (${data.sent}/${data.total}) · ${unregistered} stale device removed`
+              : `Push sent ✓ (${data.sent}/${data.total})`;
+            toast.success(detail, { id: "jiv-push-diagnostic", duration: 5000 });
+            return;
+          }
           if (data?.failed > 0) {
             const detail = data.results?.find((result: { ok?: boolean }) => !result.ok)?.detail;
-            toast.error(detail ? `Push failed: ${detail}` : "Push delivery failed", { id: "jiv-push-diagnostic", duration: 7000 });
+            toast.warning(detail ? `Push not delivered: ${detail}` : "No active push device", { id: "jiv-push-diagnostic", duration: 6000 });
             return;
           }
           if (data?.sent > 0) {

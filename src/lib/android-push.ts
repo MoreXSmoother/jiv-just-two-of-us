@@ -99,7 +99,7 @@ function consumeNativeNotification() {
     const raw = localStorage.getItem(NATIVE_NOTIFICATION_KEY);
     if (!raw) return;
     localStorage.removeItem(NATIVE_NOTIFICATION_KEY);
-    openNotification(JSON.parse(raw) as { messageId?: string; pairId?: string; reply?: string });
+    openNotification(JSON.parse(raw) as { messageId?: string; pairId?: string; reply?: string; action?: string });
   } catch (error) {
     console.warn("[Jiv push] could not consume native notification intent", error);
     localStorage.removeItem(NATIVE_NOTIFICATION_KEY);
@@ -153,7 +153,7 @@ export async function setupAndroidPushNotifications(userId?: string) {
     } catch (error) { console.warn("[Jiv push] invalid app URL", error); }
   });
   const nativeNotification = (event: Event) => {
-    const detail = (event as CustomEvent<{ messageId?: string; pairId?: string; reply?: string }>).detail;
+    const detail = (event as CustomEvent<{ messageId?: string; pairId?: string; reply?: string; action?: string }>).detail;
     if (detail) openNotification(detail);
   };
   window.addEventListener("jiv:native-notification", nativeNotification);
@@ -184,6 +184,10 @@ export async function setupAndroidPushNotifications(userId?: string) {
   await PushNotifications.register();
   consumeNativeNotification();
   consumeChatNavigation();
+  window.setTimeout(() => {
+    consumeNativeNotification();
+    consumeChatNavigation();
+  }, 1200);
 
   return async () => {
     window.removeEventListener("jiv:native-notification", nativeNotification);
