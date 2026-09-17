@@ -2,64 +2,70 @@ package com.moresmoother.jiv;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.util.Log;
 import android.webkit.WebView;
-import android.widget.Toast;
 
+import androidx.core.app.RemoteInput;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
-import com.google.firebase.messaging.FirebaseMessaging;
+
+import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
-    private static final String CHANNEL_ID = "jiv_messages";
-    private static final String TAG = "JivFCM";
+    private static final String CHANNEL_ID = "jiv_conversations";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         installSystemBarInsets();
         createNotificationChannel();
-        diagnoseFirebaseToken();
+        handleNotificationIntent(getIntent());
     }
 
-    private void diagnoseFirebaseToken() {
-        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
-            if (!task.isSuccessful()) {
-                Exception error = task.getException();
-                String message = error == null ? "unknown Firebase token error" : error.toString();
-                Log.e(TAG, "FCM getToken failed: " + message, error);
-                runOnUiThread(() -> Toast.makeText(
-                        this,
-                        "Jiv FCM failed: " + compactError(message),
-                        Toast.LENGTH_LONG
-                ).show());
-                return;
-            }
-
-            String token = task.getResult();
-            String preview = token == null ? "null" : token.substring(0, Math.min(12, token.length()));
-            Log.i(TAG, "FCM getToken succeeded: " + preview);
-            runOnUiThread(() -> Toast.makeText(
-                    this,
-                    "Jiv FCM OK: " + preview,
-                    Toast.LENGTH_LONG
-            ).show());
-        });
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleNotificationIntent(intent);
     }
 
-    private String compactError(String message) {
-        return message.replace("com.google.firebase.messaging.", "")
-                .replace("java.io.", "")
-                .replace("java.lang.", "")
-                .replace("android.", "")
-                .replace("com.google.android.gms.", "")
-                .replace("Exception:", "")
-                .trim();
+    private void handleNotificationIntent(Intent intent) {
+        if (intent == null) return;
+        Uri uri = intent.getData();
+        String messageId = uri == null ? intent.getStringExtra("message_id") : uri.getQueryParameter("message_id");
+        String pairId = uri == null ? intent.getStringExtra("pair_id") : uri.getQueryParameter("pair_id");
+        String action = intent.getAction();
+
+        CharSequence replyResult = null;
+        Bundle remoteResults = RemoteInput.getResultsFromIntent(intent);
+        if (remoteResults != null) replyResult = remoteResults.getCharSequence("jiv_reply_text");
+        if (messageId == null && pairId == null && replyResult == null) return;
+
+        try {
+            JSONObject detail = new JSONObject();
+            if (messageId != null) detail.put("messageId", messageId);
+            if (pairId != null) detail.put("pairId", pairId);
+            if (action != null) detail.put("action", action);
+            if (replyResult != null) detail.put("reply", replyResult.toString());
+            emitToWeb(detail.toString());
+        } catch (Exception ignored) {
+            // Notification navigation must never crash the host activity.
+        }
+    }
+
+    private void emitToWeb(String detailJson) {
+        WebView webView = getBridge().getWebView();
+        String js = "(function(){const d=" + detailJson + ";" +
+                "try{localStorage.setItem('jiv:native-notification',JSON.stringify(d));}catch(e){}" +
+                "window.dispatchEvent(new CustomEvent('jiv:native-notification',{detail:d}));" +
+                "})();";
+        webView.postDelayed(() -> webView.evaluateJavascript(js, null), 700);
     }
 
     private void installSystemBarInsets() {
@@ -80,10 +86,12 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID,
-                "Jiv messages",
+                "Jiv conversations",
                 NotificationManager.IMPORTANCE_HIGH
         );
-        channel.setDescription("New messages and activity from your Jiv partner.");
+        channel.setDescription("Private conversations with your Jiv person.");
+        channel.setShowBadge(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) channel.setAllowBubbles(true);
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) manager.createNotificationChannel(channel);
     }
