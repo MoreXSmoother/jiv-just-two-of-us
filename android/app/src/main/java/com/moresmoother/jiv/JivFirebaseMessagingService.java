@@ -41,7 +41,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
         if (data == null || data.isEmpty() || !"chat_message".equals(data.get("type"))) return;
         String pairId = data.get("pair_id");
         String messageId = data.get("message_id");
-        if (TextUtils.isEmpty(pairId) || TextUtils.isEmpty(messageId) || isAppForeground()) return;
+        if (TextUtils.isEmpty(pairId) || TextUtils.isEmpty(messageId)) return;
 
         String channelId = "jiv_pair_" + pairId;
         String sender = safe(data.get("sender_name"), "Your person");
@@ -124,7 +124,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
                 .setShowWhen(true)
                 .setNumber(history.size());
 
-        try { NotificationManagerCompat.from(this).notify(notificationId, builder.build()); } catch (SecurityException ignored) {}
+        NotificationManagerCompat.from(this).notify(notificationId, builder.build());
     }
 
     private void ensureChannel(String channelId, String sender) {
@@ -139,11 +139,6 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
         manager.createNotificationChannel(channel);
     }
 
-    private boolean isAppForeground() {
-        android.app.ActivityManager.RunningAppProcessInfo info = new android.app.ActivityManager.RunningAppProcessInfo();
-        android.app.ActivityManager.getMyMemoryState(info);
-        return info.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
-    }
     private String chatUri(String messageId, String pairId) { return "com.moresmoother.jiv://chat?message_id=" + Uri.encode(messageId) + "&pair_id=" + Uri.encode(pairId); }
     private String fallbackBody(String kind) { if ("image".equals(kind)) return "📷 Sent a photo"; if ("video".equals(kind)) return "🎥 Sent a video"; if ("voice".equals(kind)) return "🎤 Sent a voice message"; if ("gif".equals(kind)) return "GIF"; if ("location".equals(kind)) return "📍 Shared a location"; if ("contact".equals(kind)) return "👤 Shared a contact"; if ("file".equals(kind)) return "📎 Sent a file"; return "Sent you a message"; }
     private String safe(String value, String fallback) { return value == null || value.trim().isEmpty() ? fallback : value.trim(); }
