@@ -3,6 +3,7 @@ package com.moresmoother.jiv;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Intent;
+import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -19,6 +20,8 @@ import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
     private static final String CHANNEL_ID = "jiv_conversations";
+    private static final String PREFS = "jiv_native_notifications";
+    private static final String KEY_FOREGROUND = "activity_foreground";
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -26,6 +29,18 @@ public class MainActivity extends BridgeActivity {
         installSystemBarInsets();
         createNotificationChannel();
         handleNotificationIntent(getIntent());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FOREGROUND, true).apply();
+    }
+
+    @Override
+    protected void onPause() {
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_FOREGROUND, false).apply();
+        super.onPause();
     }
 
     @Override
