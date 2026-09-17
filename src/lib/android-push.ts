@@ -87,8 +87,15 @@ function consumeNativeNotification() {
 }
 
 async function saveToken(userId: string, token: string) {
-  const { error } = await supabase.rpc("register_push_token", { p_token: token, p_platform: "android", p_app_version: NATIVE_APP_VERSION });
-  if (error) { console.error("[Jiv push] token save failed", error); toast.error("Jiv notifications could not be connected"); return false; }
+  void userId;
+  let result = await supabase.rpc("register_push_token", { p_token: token, p_platform: "android", p_app_version: NATIVE_APP_VERSION });
+  if (result.error) {
+    const refreshed = await supabase.auth.refreshSession();
+    if (!refreshed.error && refreshed.data.session) {
+      result = await supabase.rpc("register_push_token", { p_token: token, p_platform: "android", p_app_version: NATIVE_APP_VERSION });
+    }
+  }
+  if (result.error) { console.error("[Jiv push] token save failed", result.error); toast.error("Jiv notifications could not be connected"); return false; }
   localStorage.removeItem(PENDING_TOKEN_KEY);
   return true;
 }

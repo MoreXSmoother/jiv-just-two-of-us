@@ -625,20 +625,35 @@ function Chat({
       toast.info("Push: sending…", { id: "jiv-push-diagnostic" });
       void (async () => {
         try {
-          const { data: sessionData } = await supabase.auth.getSession();
-          const accessToken = sessionData.session?.access_token;
-          if (!accessToken) throw new Error("No active session");
+          const getFreshAccessToken = async (forceRefresh = false) => {
+            const { data } = await supabase.auth.getSession();
+            let session = data.session;
+            const expiresAt = session?.expires_at ?? 0;
+            if (forceRefresh || !session || expiresAt <= Math.floor(Date.now() / 1000) + 60) {
+              const refreshed = await supabase.auth.refreshSession();
+              if (refreshed.error) throw new Error(`Session refresh failed: ${refreshed.error.message}`);
+              session = refreshed.data.session;
+            }
+            if (!session?.access_token) throw new Error("No active session");
+            return session.access_token;
+          };
+          let accessToken = await getFreshAccessToken();
           const supabaseUrl = import.meta.env["VITE_SUPABASE_URL"] || "https://cutyllluzgyimmaxejfc.supabase.co";
           const publishableKey = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || import.meta.env["VITE_SUPABASE_ANON_KEY"];
-          const response = await fetch(`${supabaseUrl}/functions/v1/send-chat-push`, {
+          const sendPush = (token: string) => fetch(`${supabaseUrl}/functions/v1/send-chat-push`, {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${accessToken}`,
+              Authorization: `Bearer ${token}`,
               apikey: publishableKey,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({ message_id: message.id }),
           });
+          let response = await sendPush(accessToken);
+          if (response.status === 401) {
+            accessToken = await getFreshAccessToken(true);
+            response = await sendPush(accessToken);
+          }
           const raw = await response.text();
           let data: any = null;
           try { data = raw ? JSON.parse(raw) : null; } catch { data = { raw }; }
