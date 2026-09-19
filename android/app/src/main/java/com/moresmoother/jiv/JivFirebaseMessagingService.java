@@ -76,7 +76,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
                 .setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
                 .setIntent(openIntent)
                 .build();
-        ShortcutManagerCompat.pushDynamicShortcut(this, shortcut);
+        try { ShortcutManagerCompat.pushDynamicShortcut(this, shortcut); } catch (Exception ignored) {}
 
         List<StoredMessage> history = readMessages(pairId);
         NotificationCompat.MessagingStyle style = new NotificationCompat.MessagingStyle(selfPerson);
@@ -124,7 +124,7 @@ public class JivFirebaseMessagingService extends FirebaseMessagingService {
                 .setShowWhen(true)
                 .setNumber(history.size());
 
-        try { NotificationManagerCompat.from(this).notify(notificationId, builder.build()); } catch (SecurityException ignored) {}
+        try { NotificationManagerCompat.from(this).notify(notificationId, builder.build()); } catch (Exception ignored) {}
     }
 
     private void ensureChannel(String channelId, String sender) {
